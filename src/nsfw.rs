@@ -754,10 +754,8 @@ fn phar_position_tags(windows: &[ActionWindow]) -> std::collections::BTreeSet<St
             );
             (position
                 && label == b.label.trim().to_ascii_lowercase()
-                && a.score.is_finite()
-                && b.score.is_finite()
-                && a.score >= 0.70
-                && b.score >= 0.70
+                && (0.70..=1.0).contains(&a.score)
+                && (0.70..=1.0).contains(&b.score)
                 && a.start_secs.is_finite()
                 && a.end_secs.is_finite()
                 && b.start_secs.is_finite()
@@ -1378,6 +1376,14 @@ mod tests {
         result.windows[1].score = 0.69;
         assert!(phar_position_tags(&result.windows).is_empty());
         result.windows[1].score = 0.90;
+        for invalid in [1.01, f32::INFINITY, f32::NAN] {
+            for index in 0..2 {
+                let original = result.windows[index].score;
+                result.windows[index].score = invalid;
+                assert!(phar_position_tags(&result.windows).is_empty());
+                result.windows[index].score = original;
+            }
+        }
         result.windows[1].label = "cowgirl".into();
         assert!(phar_position_tags(&result.windows).is_empty());
         result.windows[1].label = "missionary".into();
