@@ -478,16 +478,46 @@ def main():
     parser.add_argument('--game-root', type=Path, required=True)
     operation = parser.add_mutually_exclusive_group(required=True)
     operation.add_argument('--archive', type=Path)
+    operation.add_argument('--live', action='store_true',
+                           help='Resolve a selection from the configured Server and install it.')
     operation.add_argument('--uninstall', metavar='CUSTOM_ID')
     operation.add_argument('--list', action='store_true', help='List bridge-owned archives and verify their hashes.')
     parser.add_argument('--custom-id', help='Stable custom: identity for installing or updating a pack.')
+    parser.add_argument('--live-server', help='Configured http(s) Server origin for --live.')
+    parser.add_argument('--selection', help='JSON selection object for --live, e.g. {"ids":[1],"rules":[]}')
+    parser.add_argument('--pack-name', default='Live Session Pack')
+    parser.add_argument('--pack-description', default='')
+    parser.add_argument('--unlock-cost', type=int, default=0)
     args = parser.parse_args()
     try:
-        if (args.uninstall or args.list) and args.custom_id:
-            raise ValueError('--custom-id applies only to archive installation.')
-        result = (list_installed(args.game_root) if args.list else
-                  uninstall(args.game_root, args.uninstall) if args.uninstall else
-                  install(args.game_root, args.archive, args.custom_id))
+        if args.live:
+            if not args.custom_id:
+                raise ValueError('--custom-id is required for --live.')
+            if not args.live_server:
+                raise ValueError('--live-server is required for --live.')
+            if args.selection is None:
+                raise ValueError('--selection is required for --live.')
+            selection = json.loads(args.selection)
+            if not isinstance(selection, dict):
+                raise ValueError('--selection must be a JSON object.')
+            if args.unlock_cost < 0 or args.unlock_cost > 2147483647:
+                raise ValueError('--unlock-cost must be a non-negative 32-bit integer.')
+            from v005_live_session import resolve_and_install
+            result = resolve_and_install(
+                args.live_server, args.custom_id, args.game_root,
+                selection=selection, pack_name=args.pack_name,
+                pack_description=args.pack_description, unlock_cost=args.unlock_cost,
+            )
+        else:
+            if args.live_server or args.selection is not None:
+                raise ValueError('--live-server and --selection apply only to --live.')
+            if args.pack_name != 'Live Session Pack' or args.pack_description or args.unlock_cost:
+                raise ValueError('--pack-name, --pack-description and --unlock-cost apply only to --live.')
+            if (args.uninstall or args.list) and args.custom_id:
+                raise ValueError('--custom-id applies only to archive installation.')
+            result = (list_installed(args.game_root) if args.list else
+                      uninstall(args.game_root, args.uninstall) if args.uninstall else
+                      install(args.game_root, args.archive, args.custom_id))
         print(json.dumps(result, indent=2))
     except (OSError, ValueError, KeyError, zipfile.BadZipFile, NotImplementedError) as error:
         parser.exit(2, str(error) + '\n')
