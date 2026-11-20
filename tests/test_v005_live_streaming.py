@@ -1,3 +1,4 @@
+import io
 import json
 import sys
 import tempfile
@@ -14,6 +15,28 @@ import v005_pack_bridge as bridge
 
 
 class LiveStreamingTests(unittest.TestCase):
+    def test_truncated_http_response_keeps_previous_pack(self):
+        url = "http://server.test:8080/api/media/7/stream"
+        response = io.BytesIO(b"partial")
+        response.headers = {"Content-Length": "20"}
+        response.geturl = lambda: url
+        resolved = {"media": [{"id": 7, "type": "video", "url": url}]}
+        with tempfile.TemporaryDirectory() as directory:
+            previous = Path(directory) / "saved.chpack"
+            previous.write_bytes(b"previous")
+            with mock.patch.object(live, "_resolve", return_value=resolved), \
+                 mock.patch.object(live.urllib.request, "build_opener") as opener, \
+                 mock.patch.object(live._bridge, "install") as install:
+                opener.return_value.open.return_value = response
+                with self.assertRaisesRegex(ValueError, "advertised length"):
+                    live.resolve_and_install(
+                        "http://server.test:8080", "custom:live", Path(directory),
+                        selection={"ids": [7]}, archive_path=previous,
+                    )
+            install.assert_not_called()
+            self.assertEqual(previous.read_bytes(), b"previous")
+            self.assertEqual(list(Path(directory).iterdir()), [previous])
+
     def test_chunked_fetcher_streams_into_archive_without_payload_join(self):
         chunks = [b"a" * 17, b"b" * 31, b"c" * 7]
         with tempfile.TemporaryDirectory() as directory:

@@ -256,12 +256,16 @@ def _media_chunks(url: str, *, _http_get=None):
             raise ValueError("Media request redirected; refusing to trust the redirected origin")
         length = response.headers.get("Content-Length")
         if length is not None and (not length.isdigit() or int(length) > _MAX_MEDIA_BYTES):
-            raise ValueError("Media payload exceeds the 256 MiB limit")
+            raise ValueError("Invalid media Content-Length or payload exceeds the 256 MiB limit")
+        received = 0
         while True:
             chunk = response.read(_CHUNK_BYTES)
             if not chunk:
                 break
+            received += len(chunk)
             yield chunk
+        if length is not None and received != int(length):
+            raise ValueError("Server media transfer ended before the advertised length")
 
 
 def _stream_media(url: str, destination, *, _http_get=None) -> int:
