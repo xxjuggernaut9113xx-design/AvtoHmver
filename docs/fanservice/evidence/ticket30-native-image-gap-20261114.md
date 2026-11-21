@@ -16,3 +16,11 @@ archive entry matched at 12,640 bytes, with SHA-256
 `f2572beb962be420f9f0cccd832ede1d7da961a70a5fdc79b01357a00dd0a211`.
 Ordinary native playback of this resolved pack and the active versus next
 session membership check remain pending.
+
+An isolated startup on 2026-11-21 UTC used executable SHA-256
+`a8f46896593d8724cefb9a232db5772df48ae5731da78cfacbec82e98d040c10`.
+The game's log reported discovery and successful extraction of the Server-built
+archive. The extracted PNG retained the hash above. The original store listed
+one media item, with the pack locked and disabled on the fresh profile. The
+fixture process exited after the startup check. Enabling the pack through
+Unlocks and observing its image during gameplay remain unverified.
