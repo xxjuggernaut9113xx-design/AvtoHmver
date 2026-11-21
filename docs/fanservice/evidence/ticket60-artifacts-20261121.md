@@ -58,5 +58,17 @@ configuration, profile, save, and user data sentinels survived each phase.
 - Isolated installer SHA-256 `25ee383246e23e1935747ae295fb7c7b72c354387dbc9bd000607bd618a6baa1`
 - Isolated ZIP SHA-256 `aafad4156bc4984202f8ef2fac371918745a80d8b6ec1472ebabce55693fcd22`
 
-Current Host and Android release builds, installed full sessions, and
+## Android debug APK
+
+The committed source used cached dependencies with `npm ci --offline`,
+Capacitor sync, and Gradle `:app:assembleDebug`. The APK identified as
+`org.fanservice.viewer` version `0.3.11` (code `311`), min SDK 24 and
+target SDK 36. All 120 staged Web files matched its `assets/public`
+entries. `apksigner verify --min-sdk-version 24` verified APK signature
+scheme v2 with the debug signer. APK SHA-256 was
+`5679dd5ba84e9644e8da14552d54fceaaf88f10fa737f5162bb3182b7ff52a32`.
+
+Release assembly failed in the ART profile tasks. The partial unsigned
+APK output does not establish a successful release build. The Android
+release signature, current Host build, installed full sessions, and
 physical-device acceptance remain open.
