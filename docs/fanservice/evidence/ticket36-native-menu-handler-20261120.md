@@ -57,7 +57,8 @@ The v0.05 runtime now exposes a bounded `openplaylist` request. The browser
 button sends the encoded empty JSON object. Lua decodes it, re-runs the
 existing menu identity and visibility checks, then invokes the reflected
 Blueprint handler bound to the shipped Start Game button. It waits for a visible, in-viewport
-`GameModeCustomizationScreen_WIDGET_C`, validates its visible
+`GameModeCustomizationScreen_WIDGET_C`, selects Playlist with the reflected
+`PlaylistModeButton` handler (component event 27), then validates its visible
 `ManagePlaylistButton`, and invokes its reflected Blueprint handler. Success
 requires the existing Song Manager to be visible in the viewport. The request
 expires after five seconds and is cleared when the panel closes or the profile
@@ -86,3 +87,18 @@ main-menu list and the document handshake. The original music library loaded
 `synthetic-tone.m4a` with 24 beats and `Audio: OK`. Desktop control failed to
 initialize, so this run ended before any Open Playlist click or song playback.
 The game, Server, and companion were stopped.
+
+## Live Open Original Playlist acceptance, 2026-11-21
+
+The installed v0.05.1 fixture showed that Manage is available only after entering
+Playlist mode. After the runtime was updated, one click on **Open Original
+Playlist** in Fanservice opened the original Track Selection view directly.
+The original library showed 14 tracks, including a 12-second Fanservice neutral
+entry. The Lua log at 00:18:21 local time confirmed
+`Original Playlist track selection opened.` The window, companion, and Server
+all exited afterward.
+
+Recording preparation, confirmed audio and beatmap identity, and stale-delivery
+rejection are covered by `ticket36-server-preparation-20261108.md`. The native
+playback record in `native-v005-combined-session-20261029.json` covers the
+delivered recording through completion. The new run verified menu navigation.

@@ -17,6 +17,7 @@ os.time = function() return time end
 local function valid(widget) return widget ~= nil end
 local function quote(value) return '"' .. value .. '"' end
 local function text(value) return value end
+local function log() end
 local function visible() return true end
 local owner = {StartGameButton = {IsVisible = visible}}
 local Guard = {evaluate = visible}
@@ -31,6 +32,7 @@ local browser = {
 }
 local broker = {request = function() error('Playlist escaped the local route') end}
 local function FindFirstOf(class)
+ if class == 'SongManager_WIDGET_C' then return screen and screen.MusicPlaylistManager end
  assert(class == 'GameModeCustomizationScreen_WIDGET_C')
  return screen
 end
@@ -43,16 +45,24 @@ end
 title = 'FANSERVICE_RPC:1-2:1:openplaylist:%7B%7D'
 pollPanel(); pollPanel(); pollOriginalPlaylist()
 assert(startCount == 1 and manageCount == 0 and reply == nil)
-local managerVisible = false
+local managerVisible, selected, manageReady = false, false, false
 screen = {
- IsVisible = visible, IsInViewport = visible, ManagePlaylistButton = {IsVisible = visible},
- MusicPlaylistManager = {IsVisible = function() return managerVisible end, IsInViewport = visible},
+ IsVisible = visible, IsInViewport = visible, PlaylistModeButton = {IsVisible = visible},
+ ManagePlaylistButton = {IsVisible = function() return selected and manageReady end},
 }
+screen[selectPlaylistMode] = function(self)
+ assert(self == screen and not selected)
+ selected = true
+end
 screen[managePlaylist] = function(self)
  assert(self == screen)
  manageCount = manageCount + 1
  managerVisible = true
+ self.MusicPlaylistManager = {IsVisible = function() return managerVisible end, IsInViewport = visible}
 end
+pollOriginalPlaylist()
+assert(selected and manageCount == 0)
+manageReady = true
 pollOriginalPlaylist(); pollOriginalPlaylist()
 assert(manageCount == 1 and reply:find('"opened":true', 1, true))
 

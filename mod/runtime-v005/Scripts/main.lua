@@ -57,6 +57,7 @@ local failedMenu
 local menuList
 local playlistRequest
 local startPlaylistNavigation = 'BndEvt__MainMenu_StartGameButton_K2Node_ComponentBoundEvent_0_OnButtonClickedEvent__DelegateSignature'
+local selectPlaylistMode = 'BndEvt__GameModeCustomizationScreen_WIDGET_PlaylistModeButton_K2Node_ComponentBoundEvent_27_OnButtonClickedEvent__DelegateSignature'
 local managePlaylist = 'BndEvt__GameModeCustomizationScreen_WIDGET_ManagePlaylistButton_K2Node_ComponentBoundEvent_37_OnButtonClickedEvent__DelegateSignature'
 local function openOriginalPlaylist(reply)
     assert(not playlistRequest, 'Original Playlist navigation is already pending.')
@@ -71,20 +72,38 @@ local function pollOriginalPlaylist()
     if not request then return end
     if os.time() >= request.deadline then
         playlistRequest = nil
+        log('Original Playlist navigation timed out.')
         request.reply('{"ok":false,"error":"Original Playlist screen did not become available."}')
         return
     end
     local screen = FindFirstOf('GameModeCustomizationScreen_WIDGET_C')
     if not valid(screen) or not screen:IsInViewport() or not screen:IsVisible() then return end
-    local manage, manager = screen.ManagePlaylistButton, screen.MusicPlaylistManager
-    if not valid(manage) or not manage:IsVisible() or not valid(manager) then return end
+    if not request.selected then
+        local mode = screen.PlaylistModeButton
+        if not valid(mode) or not mode:IsVisible() then return end
+        local ok, problem = pcall(function() screen[selectPlaylistMode](screen) end)
+        if not ok then
+            playlistRequest = nil
+            request.reply('{"ok":false,"error":' .. quote(tostring(problem)) .. '}')
+            return
+        end
+        request.selected = true
+    end
+    local manage = screen.ManagePlaylistButton
+    if not valid(manage) or not manage:IsVisible() then return end
     playlistRequest = nil
     local ok, problem = pcall(function()
         screen[managePlaylist](screen)
+        local manager = FindFirstOf('SongManager_WIDGET_C')
         assert(valid(manager) and manager:IsInViewport() and manager:IsVisible(), 'Original Playlist did not become visible.')
     end)
-    if ok then request.reply('{"ok":true,"opened":true}')
-    else request.reply('{"ok":false,"error":' .. quote(tostring(problem)) .. '}') end
+    if ok then
+        log('Original Playlist track selection opened.')
+        request.reply('{"ok":true,"opened":true}')
+    else
+        log('Original Playlist navigation failed: ' .. tostring(problem))
+        request.reply('{"ok":false,"error":' .. quote(tostring(problem)) .. '}')
+    end
 end
 local function entryDocumentURL()
     local html = entryHTML:gsub('ENTRY_TOKEN', entryToken)
