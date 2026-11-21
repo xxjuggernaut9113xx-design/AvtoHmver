@@ -80,3 +80,28 @@ frame 22 (0.733 seconds). The probe recorded no hook invocation in that
 startup. This leaves the hook unproven as an entry point for either live
 URL selection or outage fallback. The game and Server exited and the
 previous fixture probe was restored.
+
+## Live HTTP through the original decoder
+
+An ordinary Classic Easy run on `v0051-hotfix-public-a8f46896` visibly
+played both neutral clips over HTTP. Temporary instrumentation in the
+isolated game process redirected only the two fixture filenames at the
+shipped `avformat_open_input` entry point. A loopback proxy forwarded
+the game requests to the packaged AvtoHmver Server from
+`8b41b05dd1262ea5e76b9c8f88be196d0e7cc300`, executable SHA-256
+`de58e233169865167c43f0fe12d6b629a185348b59f05e312a464fdfca7a3fd6`.
+
+The 20 redirected opens returned success. The Server returned 23 HTTP
+206 responses, including `bytes=5102-` and `bytes=670750-` for clip 111.
+The game's `OnBeat:NativeDirectOpen` log reported clip 111 at frame 22
+(0.733 seconds) and clip 112 at frame 272 (9.067 seconds), followed by
+prepared first-frame textures on the preload path. Both distinct fixture
+patterns were visible behind the live HUD. The probe only redirected
+opens for entries chosen by the original game.
+
+The reflected `SetActiveCategory` and `SwapMedia` hooks registered and
+recorded no callbacks during the observed Classic transitions. The
+installed runtime still needs a session-bound URL handoff and tests for
+buffering and stale responses. The probe used a fixed two-clip map and
+stopped after 20 redirects. Instrumentation detached, the previous Lua
+probe was restored, and the game, proxy, and Server exited.
