@@ -26,7 +26,8 @@ for raw in listed.split(b'\0'):
     if not raw:
         continue
     relative = Path(raw.decode('utf-8'))
-    if relative.parts[0] in {'fanservice-baselines', 'fanservice-ci-results'}:
+    # Local acceptance fixtures can include databases, saves, and installed binaries.
+    if relative.parts[0] in {'.test-tmp', 'fanservice-baselines', 'fanservice-ci-results'}:
         continue
     path = server / relative
     if path.is_file():
