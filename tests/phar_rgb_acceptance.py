@@ -2,8 +2,10 @@
 
 Run with the private managed Python after arranging environment/upstream,
 environment/checkpoints/timeSformer.pth and its pinned dependencies. Videos and
-checkpoint remain outside the repository. A neutral result proves execution,
-not recognition accuracy or coverage of the 17 classes.
+checkpoint remain outside the repository. For labeled evaluation, supply a
+private --labeled-manifest JSON array of {"video": "relative/or/absolute/path",
+"label": "model-label-or-neutral"} entries. Label each clip consistently over
+the first 14 seconds. Labeled reports use clip hashes in place of file paths.
 """
 import argparse
 import contextlib
@@ -25,10 +27,54 @@ def sha256(path):
     return digest.hexdigest()
 
 
+def labeled_clips(manifest, labels):
+    entries = json.loads(manifest.read_text(encoding="utf-8"))
+    if not isinstance(entries, list) or not entries:
+        raise ValueError("The labeled manifest must be a nonempty JSON array.")
+    clips = {}
+    for entry in entries:
+        if not isinstance(entry, dict) or entry.get("label") not in (*labels, "neutral"):
+            raise ValueError("Every clip must have a model label or the neutral label.")
+        video = entry.get("video")
+        if not isinstance(video, str) or not video.strip():
+            raise ValueError("Every labeled clip must have a video path.")
+        path = (manifest.parent / video).resolve()
+        if path in clips:
+            raise ValueError("A labeled clip path occurs more than once.")
+        clips[path] = entry["label"]
+    return clips
+
+
+def summarize_labeled(videos, labels):
+    by_label = {label: {"clips": 0, "windows": 0, "correct_top1": 0} for label in labels}
+    neutral = {"clips": 0, "windows": 0, "windows_at_or_above_0_70": 0}
+    for clip in videos:
+        expected = clip["expected_label"]
+        windows = clip["result"]["windows"]
+        if expected == "neutral":
+            neutral["clips"] += 1
+            neutral["windows"] += len(windows)
+            neutral["windows_at_or_above_0_70"] += sum(w["score"] >= 0.70 for w in windows)
+            continue
+        row = by_label[expected]
+        row["clips"] += 1
+        row["windows"] += len(windows)
+        row["correct_top1"] += sum(w["label"] == expected for w in windows)
+    return {
+        "by_label": by_label,
+        "labels_without_correct_top1": [
+            label for label, row in by_label.items() if not row["correct_top1"]
+        ],
+        "neutral": neutral,
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--environment", type=Path, required=True)
-    parser.add_argument("--video", type=Path, action="append", required=True)
+    clips = parser.add_mutually_exclusive_group(required=True)
+    clips.add_argument("--video", type=Path, action="append")
+    clips.add_argument("--labeled-manifest", type=Path)
     parser.add_argument("--device", choices=("cpu", "cuda:0"), default="cpu")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
@@ -36,6 +82,12 @@ def main():
     spec = importlib.util.spec_from_file_location("phar_rgb_worker", worker)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    try:
+        labeled = args.labeled_manifest is not None
+        clips = (labeled_clips(args.labeled_manifest, module.LABELS).items()
+                 if labeled else ((video, None) for video in args.video))
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
     checkpoint = args.environment / "checkpoints/timeSformer.pth"
     report = dict(device=args.device, python=sys.version, executable=sys.executable,
                   worker_sha256=sha256(worker), videos=[], accuracy_evaluated=False,
@@ -54,21 +106,36 @@ def main():
         if args.device != "cpu":
             report["gpu"] = model.torch.cuda.get_device_name(0)
             model.torch.cuda.reset_peak_memory_stats()
-        for video in args.video:
+        evaluated_hashes = set()
+        for video, label in clips:
+            fingerprint = sha256(video)
+            if labeled and fingerprint in evaluated_hashes:
+                raise ValueError("Two labeled clips have identical bytes.")
+            evaluated_hashes.add(fingerprint)
             start = time.perf_counter()
             with contextlib.redirect_stdout(sys.stderr):
                 result = model.predict(video.resolve(), [(0, 14)])
-            report["videos"].append(dict(path=str(video.resolve()), sha256=sha256(video),
-                                          elapsed_secs=time.perf_counter() - start,
-                                          result=result))
+            clip_report = dict(sha256=fingerprint, elapsed_secs=time.perf_counter() - start,
+                               result=result)
+            if labeled:
+                clip_report["expected_label"] = label
+            else:
+                clip_report["path"] = str(video.resolve())
+            report["videos"].append(clip_report)
+        if labeled:
+            report["labeled_results"] = summarize_labeled(report["videos"], module.LABELS)
+            report["accuracy_evaluated"] = True
         if args.device != "cpu":
             report["peak_allocated_bytes"] = model.torch.cuda.max_memory_allocated()
             report["peak_reserved_bytes"] = model.torch.cuda.max_memory_reserved()
         report["passed"] = True
     except Exception as error:
         report["passed"] = False
-        report["error"] = str(error)
-        traceback.print_exc()
+        report["error"] = type(error).__name__ if labeled else str(error)
+        if labeled:
+            print(f"Labeled evaluation failed ({type(error).__name__}).", file=sys.stderr)
+        else:
+            traceback.print_exc()
     args.output.write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf-8")
     print(json.dumps(report, separators=(",", ":"), allow_nan=False))
     return 0 if report["passed"] else 1
