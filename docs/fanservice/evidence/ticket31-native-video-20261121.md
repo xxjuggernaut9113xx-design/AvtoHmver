@@ -68,3 +68,15 @@ to 32 seconds. The library API ran in a standalone process using the
 game's shipped FFmpeg DLLs. This confirms that the shipped demuxer can
 read and seek over HTTP. The game-owned media transition still needs a
 way to pass the URL and report loading and buffering.
+
+## Media-pool hook check
+
+On the same exact build, a read-only probe registered the reflected
+`CHPackStoreController:GetAllEnabledMedia` hook. An explicit Lua call
+returned a table without triggering the hook callback, so it did not
+establish callback coverage. An ordinary Classic Easy session reached
+`OnBeat:NativeDirectOpen` and began playing fixture clip 111 locally at
+frame 22 (0.733 seconds). The probe recorded no hook invocation in that
+startup. This leaves the hook unproven as an entry point for either live
+URL selection or outage fallback. The game and Server exited and the
+previous fixture probe was restored.
