@@ -24,3 +24,26 @@ archive. The extracted PNG retained the hash above. The original store listed
 one media item, with the pack locked and disabled on the fresh profile. The
 fixture process exited after the startup check. Enabling the pack through
 Unlocks and observing its image during gameplay remain unverified.
+
+## Live Classic and next-resolution acceptance, 2026-11-21
+
+On the same executable hash, the original Unlocks store showed the generated
+pack as the only pack and unlocked and enabled it at zero UP. The original
+Classic setup started a normal Easy run. The neutral color-bar image was visible
+behind the active HUD at the start and at 18 seconds. The native log reports
+one filtered media entry and `LoadStaticImageToSlot` for the same
+`0_medium_parity portrait.png`. A later draw logged a native slot swap for the
+same filename in category 1. The extracted file matched the Server hash above.
+
+During the run, a real Server resolution with explicit ID 1 and an overlapping
+source rule returned IDs `[1,111,112,113,115]` with ID 1 appearing once.
+Marking ID 1 missing in the disposable library changed the next HTTP resolution
+to `[111,112,113,115]` and returned `missing_ids:[1]`. The active game
+continued displaying the installed image. Restoring the library flag returned
+the initial resolution. An explicit selection of only ID 999999 through the
+CLI identified the missing member and rejected the empty pack before archive
+creation. The two retained Rust resolver tests also passed for empty and
+overlapping selections. The game, companion, and Server exited afterward.
+
+The supported path prepares the pack before entering the native game. An updated
+resolution can replace that pack after the game closes.
