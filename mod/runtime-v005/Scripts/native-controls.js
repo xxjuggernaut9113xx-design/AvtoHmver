@@ -127,6 +127,12 @@ html.fanservice-game{color-scheme:dark;--panel:#090909;--accent:#fff;background:
   if(typeof result?.title!=='string'||!result.title)throw Error('The game did not confirm a delivered soundtrack.');
   await refresh();show(`“${result.title}” saved. Open Start Game → Playlist → Manage. Refresh the library or restart the game to find newly delivered music.`);
  });
+ button('Open original Playlist',async()=>{
+  show('Opening the original Playlist.');
+  const result=await request('openplaylist');
+  if(!result||result.opened!==true)throw Error('The original Playlist did not open.');
+  show('Original Playlist opened.');
+ });
  button('Create sync connection',async()=>{
   const bytes=crypto.getRandomValues(new Uint8Array(32)),connection={id:crypto.randomUUID?crypto.randomUUID():'native-'+Date.now(),key:[...bytes].map(value=>value.toString(16).padStart(2,'0')).join(''),revision:0};
   await configure(connection);ensure();connectionForExport=connection;syncId.value=connection.id;syncKey.value='';await refresh();show('Sync connection created. Export it to connect another game profile.');

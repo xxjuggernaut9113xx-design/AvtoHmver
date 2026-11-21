@@ -55,6 +55,37 @@ local initialCanvasPending, initialNavigationRetried
 local lastFailure, lastGate
 local failedMenu
 local menuList
+local playlistRequest
+local startPlaylistNavigation = 'BndEvt__MainMenu_StartGameButton_K2Node_ComponentBoundEvent_0_OnButtonClickedEvent__DelegateSignature'
+local managePlaylist = 'BndEvt__GameModeCustomizationScreen_WIDGET_ManagePlaylistButton_K2Node_ComponentBoundEvent_37_OnButtonClickedEvent__DelegateSignature'
+local function openOriginalPlaylist(reply)
+    assert(not playlistRequest, 'Original Playlist navigation is already pending.')
+    assert(owner and Guard.evaluate(owner), 'Original main menu is no longer available.')
+    local start = owner.StartGameButton
+    assert(valid(start) and start:IsVisible() == true, 'Original StartGameButton is unavailable.')
+    owner[startPlaylistNavigation](owner)
+    playlistRequest = {reply = reply, deadline = os.time() + 5}
+end
+local function pollOriginalPlaylist()
+    local request = playlistRequest
+    if not request then return end
+    if os.time() >= request.deadline then
+        playlistRequest = nil
+        request.reply('{"ok":false,"error":"Original Playlist screen did not become available."}')
+        return
+    end
+    local screen = FindFirstOf('GameModeCustomizationScreen_WIDGET_C')
+    if not valid(screen) or not screen:IsInViewport() or not screen:IsVisible() then return end
+    local manage, manager = screen.ManagePlaylistButton, screen.MusicPlaylistManager
+    if not valid(manage) or not manage:IsVisible() or not valid(manager) then return end
+    playlistRequest = nil
+    local ok, problem = pcall(function()
+        screen[managePlaylist](screen)
+        assert(valid(manager) and manager:IsInViewport() and manager:IsVisible(), 'Original Playlist did not become visible.')
+    end)
+    if ok then request.reply('{"ok":true,"opened":true}')
+    else request.reply('{"ok":false,"error":' .. quote(tostring(problem)) .. '}') end
+end
 local function entryDocumentURL()
     local html = entryHTML:gsub('ENTRY_TOKEN', entryToken)
     return 'data:text/html;charset=utf-8,' .. html:gsub('.', function(c) return string.format('%%%02X', c:byte()) end)
@@ -92,6 +123,7 @@ local function renew()
 end
 renew()
 local function closePanel(reason)
+    playlistRequest = nil
     broker:cancel(reason or 'Fanservice panel closed.')
     if valid(browser) then
         browser:ExecuteJavascript('globalThis.FanserviceNativeTransport && globalThis.FanserviceNativeTransport.revoke()')
@@ -245,6 +277,9 @@ local function pollPanel(store)
     local ok, problem = pcall(function()
         if action == 'state' and encoded == '' then reply('{"ok":true,"state":' .. catalog(store) .. '}')
         elseif action == 'musicprepare' then error('Deliver music to the original Playlist from this v0.05 panel.')
+        elseif action == 'openplaylist' then
+            assert(Companion.decode(encoded) == '{}', 'Invalid original Playlist request.')
+            openOriginalPlaylist(reply)
         else broker:request(action, encoded, reply) end
     end)
     if not ok then reply('{"ok":false,"error":' .. quote(tostring(problem)) .. '}') end
@@ -258,9 +293,13 @@ LoopInGameThreadWithDelay(500, function()
             failedMenu = nil
             profileChanged = false
         end
+        pollOriginalPlaylist()
         local menu = FindFirstOf('MainMenu_C')
         local allowed, reason = Guard.evaluate(menu)
         if reason ~= lastGate then log('Menu gate: ' .. tostring(reason)); lastGate = reason end
+        -- The original Start Game handler can hide the main menu before the
+        -- customization widget finishes entering the viewport.
+        if playlistRequest and not allowed then return end
         if owner and (not allowed or not valid(owner) or menu:GetAddress() ~= owner:GetAddress()) then detach('Original menu closed.') end
         if allowed and not entry and failedMenu ~= menu:GetAddress() and cefReady() then
             failedMenu = menu:GetAddress()

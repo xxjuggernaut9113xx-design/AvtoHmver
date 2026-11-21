@@ -24,7 +24,7 @@ function setup({transport=true,library=true,state=profile(),handler,confirm=true
   addEventListener(name,fn){listeners.set(name,fn);},removeEventListener(name,fn){if(listeners.get(name)===fn)listeners.delete(name);},
   confirm:question=>typeof confirm==='function'?confirm(question):confirm,console:{log:(...values)=>logs.push(values),error:(...values)=>logs.push(values)},
   FanserviceStore:{server:()=>state.server_origin},profile:{packs:definitions}};
- if(transport)sandbox.FanserviceNativeTransport={epoch:'123-1',async request(action,payload){calls.push({action,payload:JSON.parse(JSON.stringify(payload))});if(handler)return handler(action,payload,state);if(action==='companionread')return state;if(action==='musicdeliver')return {title:'Server neutral'};return {};}};
+ if(transport)sandbox.FanserviceNativeTransport={epoch:'123-1',async request(action,payload){calls.push({action,payload:JSON.parse(JSON.stringify(payload))});if(handler)return handler(action,payload,state);if(action==='companionread')return state;if(action==='musicdeliver')return {title:'Server neutral'};if(action==='openplaylist')return {opened:true};return {};}};
  sandbox.globalThis=sandbox;const context=vm.createContext(sandbox);vm.runInContext(source,context);
  const button=label=>{const value=descendants(root).find(element=>element.tag==='button'&&element.textContent===label);assert.ok(value,'Missing button '+label);return value;};
  const input=label=>{const row=descendants(root).find(element=>element.tag==='label'&&element.textContent===label);assert.ok(row,'Missing input '+label);return row.children[0];};
@@ -41,6 +41,11 @@ test('music delivery uses a positive ID and the current revision, then directs o
  assert.deepEqual(f.calls,[{action:'companionread',payload:{}},{action:'musicdeliver',payload:{track_id:3,expected_revision:7}},{action:'companionread',payload:{}}]);
  assert.match(f.message(),/Server neutral/);assert.match(f.message(),/Playlist → Manage/);assert.match(f.message(),/restart/);
  assert.equal(descendants(f.root).some(element=>/Pause|Seek|Play saved|Reconnect/.test(element.textContent)),false);
+});
+test('open original Playlist delegates to the native menu route',async()=>{
+ const f=setup();await f.button('Open original Playlist').onclick();
+ assert.deepEqual(f.calls,[{action:'openplaylist',payload:{}}]);
+ assert.match(f.message(),/Original Playlist opened/);
 });
 test('invalid soundtrack IDs fail before any game or worker request',async()=>{
  for(const value of ['','0','-1','1.5','1e3','NaN','9007199254740992']){
