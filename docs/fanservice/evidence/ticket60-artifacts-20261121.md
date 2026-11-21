@@ -1,0 +1,62 @@
+# Ticket 60 artifact checks, 2026-11-21
+
+The checks used an isolated source archive from commit
+`8b41b05dd1262ea5e76b9c8f88be196d0e7cc300`.
+
+## Bundled Web assets
+
+`node mobile/prepare-web.mjs` staged 120 files. The 117 committed static
+inputs and three migration files matched byte for byte except for the two
+expected script tags injected into `index.html`. All staged JavaScript
+passed syntax checks. Repeated staging produced identical bytes. This
+checks the assets placed in the Android WebView bundle. Installed Android
+and physical device behavior still need acceptance.
+
+SHA-256 of the manifest, with lines in relative-path order formatted as
+`<sha256>  <relative path>` followed by LF, was
+`d61c4faf16f692a6ffe91343abbdec632432538e517c355d417d9e43249773e3`.
+
+## Windows native mod lifecycle
+
+The actual runtime installer identified `v0051-hotfix-public-a8f46896`
+and verified the pinned loader and CEF helper in an isolated copy of the
+required game files. It installed the component from baseline
+`6307b5409c2967180e2b161c144a9401eeb433af` and upgraded it to the current
+source. The upgraded component changed `Scripts/bridge.js`,
+`Scripts/main.lua`, and `Scripts/native-controls.js`. All 17 managed files
+matched the installer manifest after the upgrade and were removed by the
+normal removal command. The game identity and loader files and all four
+synthetic save, profile, and retained protocol files kept their original
+SHA-256 hashes. The installer retained its disabled manifest for the
+protocol files it preserved. This lifecycle check did not run the game.
+
+## Windows Server build
+
+`cargo build --offline --locked --release -p avtohmver --bin avtohmver-server`
+passed with Rust 1.98.0 on Windows x64 MSVC. The executable reported
+`avtohmver-server 0.3.4`. The standard NSIS build produced both scopes.
+
+- Server executable SHA-256 `de58e233169865167c43f0fe12d6b629a185348b59f05e312a464fdfca7a3fd6`
+- Current-user installer SHA-256 `3a4b2d4cbe11b4b2d63a9d7667b7d80d519a172a4cd2c2e2b21a3e209d607541`
+- All-users installer SHA-256 `425a3e82959dbacf1ee44a678a74d2897b7ff497d11175886e913a9a4dc5630d`
+
+Both standard installers are unsigned. Their registration and lifecycle
+checks require the ephemeral runner used by `smoke-server-installer.ps1`.
+
+The staged executable ran with disposable configuration and library
+directories. `/api/system/info` reported Server `0.3.4`. Both
+`/fanservice/` and `/api/fanservice/v1/capabilities` returned HTTP 200.
+The fixture process and listener were stopped after the check.
+
+`build-fanservice.py --no-shortcuts` staged the same executable and built
+a separate installer and ZIP with the retained tools bundle. The isolated
+verifier matched 139 packaged static files to the archived source and
+verified 339 owned files during install and same-version reinstall.
+Uninstall removed all 339 owned files. All five synthetic library,
+configuration, profile, save, and user data sentinels survived each phase.
+
+- Isolated installer SHA-256 `25ee383246e23e1935747ae295fb7c7b72c354387dbc9bd000607bd618a6baa1`
+- Isolated ZIP SHA-256 `aafad4156bc4984202f8ef2fac371918745a80d8b6ec1472ebabce55693fcd22`
+
+Current Host and Android release builds, installed full sessions, and
+physical-device acceptance remain open.
