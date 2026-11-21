@@ -69,3 +69,12 @@ The implementation is covered by `node --test mod/native/v005-native-controls.te
 evidence only; the no-UI constraint means #36 still needs a real game run to
 confirm the delivered song is visible and playable through the original
 Playlist after the two delegate calls.
+
+## Clean installed fixture startup
+
+The supported runtime installer applied the Playlist build to a separate
+v0.05.1 lab copy. All 17 owned file hashes matched the new installation
+manifest, and the installed `Scripts/main.lua` matched the source checkout.
+The companion reported ready. The game loaded the adapter and reported the
+original age screen was still active. The game and companion both exited after
+the startup check. Menu navigation and playback remain pending.
