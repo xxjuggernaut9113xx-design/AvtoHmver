@@ -37,3 +37,21 @@ The bridge downloaded both files before the game opened. The original decoder
 read the extracted files during gameplay. Readiness at recorded first frames
 was observed. Live HTTP buffering and stale responses during an in-session
 network transfer still require a native integration and acceptance run.
+
+## Exact-build HTTP seam check
+
+A second Classic Easy run on the same executable tested the v0.04 probe's
+reflected `MediaPlaybackController:PlayMediaEntry` seam. An isolated Lua
+probe registered the native hook successfully. It was scoped to the two
+owned, enabled fixture MP4s and would substitute their corresponding
+`/api/media/{id}/stream` URLs on the loopback Server. The staged archive
+SHA-256 was `a47408d287b1923b1b6057a78f7aba0324f5fcd065e247cd0e9056056fbde270`,
+with the same two media payload hashes as above.
+
+Both observed transitions logged `OnBeat:NativeDirectOpen` and
+`OpenVideo` with extracted local paths. The first displayed clip 112 at
+frame 22 (0.733 seconds), and the second opened clip 111 at frame 252
+(8.400 seconds). The probe logged no fixture redirection. This hook did
+not intercept either observed transition. HTTP support in the decoder and
+in-session buffering remain unverified. The test game and Server exited,
+and the fixture's previous Lua probe was restored.
