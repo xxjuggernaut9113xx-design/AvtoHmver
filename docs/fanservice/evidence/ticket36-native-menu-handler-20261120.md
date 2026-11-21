@@ -78,3 +78,11 @@ manifest, and the installed `Scripts/main.lua` matched the source checkout.
 The companion reported ready. The game loaded the adapter and reported the
 original age screen was still active. The game and companion both exited after
 the startup check. Menu navigation and playback remain pending.
+
+On the next launch, the isolated Server served the Fanservice page with HTTP
+200. After the original age screen cleared, the embedded browser transitioned
+from starting to running. The Lua log records entry placement in the original
+main-menu list and the document handshake. The original music library loaded
+`synthetic-tone.m4a` with 24 beats and `Audio: OK`. Desktop control failed to
+initialize, so this run ended before any Open Playlist click or song playback.
+The game, Server, and companion were stopped.
