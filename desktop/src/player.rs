@@ -312,6 +312,7 @@ impl NativePlayer {
                 self.status.failed = false;
                 self.loading_since = None;
                 self.status.position_secs = 0.0;
+                self.status.duration_secs = 0.0;
                 if self.commands.is_some() {
                     self.send(command)
                 } else {
@@ -707,6 +708,20 @@ mod tests {
         update_manual_pause(&mut manually_paused, &PlayerCommand::SetPaused(true));
         update_manual_pause(&mut manually_paused, &PlayerCommand::Stop);
         assert!(!manually_paused);
+    }
+
+    #[test]
+    fn stopped_player_drops_the_previous_media_timeline() {
+        let mut player = NativePlayer::default();
+        player.status.position_secs = 12.0;
+        player.status.duration_secs = 40.0;
+        player.status.volume = 35.0;
+
+        let stopped = player.apply(PlayerCommand::Stop);
+
+        assert_eq!(stopped.position_secs, 0.0);
+        assert_eq!(stopped.duration_secs, 0.0);
+        assert_eq!(stopped.volume, 35.0);
     }
 
     #[test]
