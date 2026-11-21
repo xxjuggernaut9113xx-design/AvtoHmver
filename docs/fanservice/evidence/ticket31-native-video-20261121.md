@@ -55,3 +55,16 @@ frame 22 (0.733 seconds), and the second opened clip 111 at frame 252
 not intercept either observed transition. HTTP support in the decoder and
 in-session buffering remain unverified. The test game and Server exited,
 and the fixture's previous Lua probe was restored.
+
+## Shipped demuxer HTTP check
+
+The exact game's `avformat-61.dll` (version `61.7.100`, SHA-256
+`233cd46f0f5860c032d65d7bd124ae945470883b85e1d1bc248991fe8115a28e`)
+opened a neutral MP4 through a loopback HTTP fixture using an
+extensionless `/api/media/111/stream?ticket31=probe` path. The fixture
+returned HTTP 206 for `bytes=0-`, `bytes=214926-`, and `bytes=48-`.
+`av_read_frame` succeeded before and after an `av_seek_frame` request
+to 32 seconds. The library API ran in a standalone process using the
+game's shipped FFmpeg DLLs. This confirms that the shipped demuxer can
+read and seek over HTTP. The game-owned media transition still needs a
+way to pass the URL and report loading and buffering.
