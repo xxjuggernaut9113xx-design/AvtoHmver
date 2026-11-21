@@ -5,3 +5,14 @@ The Server resolver returns a deduplicated union of explicit media IDs and live 
 The exact `v0051-hotfix-public-a8f46896` runtime has displayed a prepared neutral PNG through original gameplay using the native `.chpack` archive path. The current v0.05 adapter has no native session-admission operation that resolves the live Server selection and binds its media to that game’s pools. The original pack manager reads enabled archive/cache manifests. Its v0.05 media-entry structure also differs from v0.04, so the older structure cannot be reused for direct assignment.
 
 Native acceptance still needs a game-owned pool handoff, empty and missing-member admission feedback, and independent checks that a live library edit changes the next session while the active session retains its original media identities. The existing locally delivered image does not verify these behaviors.
+
+## Server-to-pack verification, 2026-11-20
+
+The isolated library returned protocol 1 for media ID 1 with the effective
+tags `medium` and `parity portrait`. Its stream returned HTTP 200 and
+`image/png`. The bridge-installed archive contained
+`media/0_medium_parity portrait.png`. The Server response, source file, and
+archive entry matched at 12,640 bytes, with SHA-256
+`f2572beb962be420f9f0cccd832ede1d7da961a70a5fdc79b01357a00dd0a211`.
+Ordinary native playback of this resolved pack and the active versus next
+session membership check remain pending.
