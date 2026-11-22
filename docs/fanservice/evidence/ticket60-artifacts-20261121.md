@@ -155,8 +155,13 @@ ADB, matched SHA-256
 `5679dd5ba84e9644e8da14552d54fceaaf88f10fa737f5162bb3182b7ff52a32`.
 Launch completed the Android origin migration and opened the visible
 local Library with its profile initialized. The gameplay driver stayed
-connected to the earlier migration WebView after the activity recreated,
-so it timed out before seeding media. The completed native migration
-state and current Library WebView were checked independently. No
-full-session result was recorded. The emulator and its dedicated ADB
-server exited after the test.
+connected to the earlier migration WebView after the activity recreated.
+The corrected driver selected the current Library WebView after migration
+and loaded a synthetic local pack containing an image and a video.
+On a fresh install of the same debug APK, normal Classic gameplay
+reached its 100-stroke objective. The driver held the enabled Finish
+control through the WebView. The run ended as a win at 101 strokes and
+176.85 seconds, recorded exactly one session and one win, and cleared the
+in-progress checkpoint. The emulator and its dedicated ADB server exited.
+This was the installed debug APK on an emulator. Release signing,
+physical Android operation, and a version-to-version upgrade remain open.
