@@ -118,9 +118,19 @@ four Windows 0.3.4 setup executables.
 
 Each installer passed the 7-Zip archive integrity check, and the
 extracted executable matched the corresponding release binary SHA-256.
-Authenticode reported all four installers as unsigned. The production
-install, reinstall, and removal checks still need an isolated Windows
-account or runner.
+Authenticode reported all four installers as unsigned.
+
+On 2026-11-22, the source archive's
+`packaging/windows/smoke-desktop-installers.ps1` passed against the exact
+current-user Host and Viewer installers above. The stock installers
+installed silently, reinstalled over the same version, and uninstalled.
+The shared data sentinel survived. The old Host executable and original
+Start Menu shortcut were verified byte for byte after restoring the
+shortcut. The temporary current-user registrations, startup entries,
+installed files, and test data directory were absent after cleanup.
+This run covered the current-user lifecycle with a synthetic sentinel.
+The all-users lifecycle, a version-to-version upgrade with real saved
+data, and installed full sessions remain open.
 
 ## Physical-device source reconciliation
 
