@@ -135,3 +135,15 @@ used an API 35 emulator and a debug APK from `164a5743`. Its APK hash
 differs from the debug APK above. A physical-device run with the current
 iPhone Web assets and a physical same-signer Android upgrade with
 retained data still need acceptance.
+
+## Installed Android debug artifact
+
+On 2026-11-22, a disposable API 35 emulator cloned from the existing
+test configuration booted and accepted a fresh install of the archived
+`org.fanservice.viewer` debug APK. The installed base APK, pulled with
+ADB, matched SHA-256
+`5679dd5ba84e9644e8da14552d54fceaaf88f10fa737f5162bb3182b7ff52a32`.
+The launch exposed the application's WebView debugger. The gameplay
+driver timed out waiting for the Library profile to initialize before
+seeding media. No full-session result was recorded. The emulator and its
+dedicated ADB server exited after the test.
