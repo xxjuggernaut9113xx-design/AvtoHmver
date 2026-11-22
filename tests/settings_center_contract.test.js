@@ -90,6 +90,30 @@ test('Admin keeps showing backup and restore progress during classifier unavaila
   assert.equal(nodes.get('#admin-status').textContent, '');
 });
 
+test('Admin displays the actionable P-HAR failure after an installed runtime goes missing', () => {
+  const library = read('static/library.js');
+  const begin = library.indexOf('function renderAdminPhar(');
+  const end = library.indexOf('async function refreshAdminPanel(', begin);
+  const node = () => ({
+    children: [], dataset: {}, textContent: '',
+    append(...children) { this.children.push(...children); },
+    replaceChildren() { this.children = []; },
+    querySelector() { return null; },
+    setAttribute() {},
+    addEventListener() {},
+  });
+  const context = vm.createContext({ document: { createElement: node }, panelButton: node });
+  new vm.Script(library.slice(begin, end)).runInContext(context);
+  const panel = node();
+  context.renderAdminPhar(panel, {
+    phase: 'failed', requested: true, backend: 'cpu',
+    message: 'P-HAR RGB inference is ready.',
+    actionable_error: 'Ready marker is incomplete or not using a managed P-HAR interpreter.',
+  });
+  assert.match(panel.children[1].textContent, /Ready marker is incomplete/);
+  assert.doesNotMatch(panel.children[1].textContent, /inference is ready/);
+});
+
 test('asynchronous browser voice discovery preserves the saved selection', async () => {
   const app = read('static/app.js');
   const begin = app.lastIndexOf('function populateTtsVoiceSelect');

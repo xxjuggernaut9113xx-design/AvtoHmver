@@ -1218,7 +1218,8 @@ function renderAdminPhar(target, phar) {
   const support = phar?.support || {};
   const accelerator = phar?.detected_gpu?.name ? ` / ${phar.detected_gpu.name}` : '';
   const selectedBackend = `${support.backend || phar?.backend || 'unknown'}${accelerator}`;
-  detail.textContent = phar ? `${phar.phase.replaceAll('_', ' ')} · ${support.tier || 'unknown'} / ${selectedBackend} · ${phar.message}` : 'Loading P-HAR status…';
+  const message = phar?.actionable_error || phar?.message;
+  detail.textContent = phar ? `${phar.phase.replaceAll('_', ' ')} · ${support.tier || 'unknown'} / ${selectedBackend} · ${message}` : 'Loading P-HAR status…';
   target.append(detail);
   if (!phar) return;
   const actions = document.createElement('div'); actions.className = 'explorer-card-actions';

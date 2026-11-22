@@ -22,3 +22,20 @@ and CUDA. They are runtime smoke evidence only: `accuracy_evaluated` was
 acceptance requirement. No accuracy or release-completion claim follows from
 these results. Source records: `cpu-acceptance.json` and `cuda-acceptance.json`
 from the ticket #13 acceptance run; clip paths are intentionally omitted.
+
+## Local Admin failure reporting
+
+On 2026-11-22, the packaged Windows Server 0.3.4 from source
+`8b41b05dd1262ea5e76b9c8f88be196d0e7cc300` ran with disposable settings
+and data directories. A fixture marked the classifier as previously ready
+without installing its managed interpreter. The Local Admin API reported
+`phase=failed` and `ready=false` with an actionable error, alongside the
+old success message. In headless Edge, the packaged page still displayed
+the old message. Serving the updated `library.js` against the same Server
+made Local Admin show the missing-runtime diagnostic through its normal
+Settings entry point. A self-test request without the checkpoint returned
+a failed state and directed the administrator to Repair. The browser and
+Server exited, and the disposable settings and data were removed.
+
+This verifies failure reporting. Labeled and neutral clip accuracy
+still needs representative ground truth across all 17 classes.
