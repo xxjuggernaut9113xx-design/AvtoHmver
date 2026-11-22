@@ -70,5 +70,12 @@ scheme v2 with the debug signer. APK SHA-256 was
 
 Release assembly failed in the ART profile tasks. The partial unsigned
 APK output does not establish a successful release build. The Android
-release signature, current Host build, installed full sessions, and
-physical-device acceptance remain open.
+release signature and physical-device acceptance remain open.
+
+## Windows Host build
+
+`cargo build --offline --locked --release -p avtohmver-desktop --bin AvtoHmver`
+passed with Rust 1.98.0 on Windows x64 MSVC from the same source archive.
+The executable reported `AvtoHmver Host 0.3.4`, was unsigned, and had
+SHA-256 `fa19334f372c89f49c1b1129c7a4d29da69e6c4d094e9b8f7c36cadb67a3a5a9`.
+Installed Host acceptance and full sessions remain open.
