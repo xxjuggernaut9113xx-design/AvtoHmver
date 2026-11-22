@@ -134,3 +134,15 @@ for that clip. This verifies recovery from the delayed worker open in
 this run. The installed runtime's decoder handoff, player-visible
 buffering feedback, and rejection of stale responses remain open.
 Instrumentation detached, and the game, proxy, and Server exited.
+
+## Exact-build decoder import
+
+The Windows x64 executable for `v0051-hotfix-public-a8f46896` has SHA-256
+`a8f46896593d8724cefb9a232db5772df48ae5731da78cfacbec82e98d040c10`.
+Read-only inspection of its PE import directory confirmed a direct
+import of `avformat-61.dll!avformat_open_input` at IAT RVA
+`0xBEEC4D8`. The recorded successful gameplay open did not depend on
+the unobserved reflected menu or media callbacks. The import provides
+an exact-build boundary to evaluate for the prepared filename map.
+A production consumer, its authorization lifetime through gameplay,
+and stale-request cancellation still need implementation and acceptance.
