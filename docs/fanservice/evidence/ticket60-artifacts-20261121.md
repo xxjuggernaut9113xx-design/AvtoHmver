@@ -68,9 +68,16 @@ entries. `apksigner verify --min-sdk-version 24` verified APK signature
 scheme v2 with the debug signer. APK SHA-256 was
 `5679dd5ba84e9644e8da14552d54fceaaf88f10fa737f5162bb3182b7ff52a32`.
 
-Release assembly failed in the ART profile tasks. The partial unsigned
-APK output does not establish a successful release build. The Android
-release signature and physical-device acceptance remain open.
+After the initial ART profile failure and the offline dependency miss,
+`gradlew.bat --no-daemon --max-workers=1 :app:assembleRelease` completed
+with the pinned local SDK and JDK 24. The unsigned APK was 6,275,934 bytes
+with SHA-256
+`ed3bae1434ea20bcadcde19a55de337919e6dccfb99fc9a121cd45e5b067b86b`.
+Its package, version, and SDK levels match the debug artifact. ZIP
+integrity and byte equality passed for all 120 staged Web assets. The two
+generated Cordova files matched the debug APK. `apksigner verify` confirmed
+the release APK had no valid signature. Release signing and
+physical-device acceptance remain open.
 
 ## Windows Host build
 
@@ -84,3 +91,11 @@ selection action displayed the magenta image, showed `Stopped`, and
 reset progress to `0 / 0 sec`. File → Quit exited with code 0 and the
 library lock reopened exclusively. This verifies the playback fix from
 the built binary. Installed Host acceptance and full sessions remain open.
+
+## Windows Viewer build
+
+`cargo build --locked --release -p avtohmver-viewer --bin avtohmver-viewer`
+passed from the same source archive after storage was reclaimed. The
+46,893,568-byte executable reported `AvtoHmver Viewer 0.3.4` and had
+SHA-256 `683d48ceea1528ebb8c83783d073abc76a537f9f062f19fa7508170c9bda0d0e`.
+Authenticode reported it as unsigned.
