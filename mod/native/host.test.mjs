@@ -116,6 +116,81 @@ test('music command accepts only fixed Server manifests and authoritative owned 
  f.state.native_catalog.packs[0].enabled=true;await f.pulse();const result=await f.call('musicprepare',{track_id:1});const command=await fs.readFile(path.join(f.runtimeDir,'.fanservice-music-command.'+result.command_nonce),'utf8');assert.equal(decodeURIComponent(command.split('\n')[4]),'http://127.0.0.1:42169/api/music/tracks/1/stream?native=true');assert.equal(JSON.parse(command.split('\n').slice(6).join('\n')).meta.bpm,120);
  await assert.rejects(f.call('musicprepare',{url:'https://foreign.invalid/track'}),/positive soundtrack/);
 });
+const installedVideos = [
+ {id: 112, file: 'media/0_slow.mp4', type: 'video'},
+ {id: 111, file: 'media/1_medium.mp4', type: 'video'},
+];
+const resolvedVideos = installedVideos.slice().reverse().map(({id, type}) => ({
+ id, type, url: `/api/media/${id}/stream`,
+}));
+
+async function videoFixture(t, fetch, videos = installedVideos) {
+ const buildId = 'v0051-hotfix-public-a8f46896';
+ const f = await fixture(t, fetch, {buildId});
+ const ledgerPath = path.join(f.gameRoot, 'CockHero/packs/.fanservice-receipts.json');
+ const ledger = JSON.parse(await fs.readFile(ledgerPath, 'utf8'));
+ const receipt = ledger.packs[pack.id];
+ receipt.live_source = {origin: 'http://127.0.0.1:42169', library_id: pack.library_id, media: videos};
+ receipt.payload_hashes = Object.fromEntries(videos.map(item => [item.file, 'a'.repeat(64)]));
+ await fs.writeFile(ledgerPath, JSON.stringify(ledger));
+ await f.call('definitions', {expected_revision: 0, packs: [pack]});
+ return f;
+}
+
+test('native video preparation preserves the owned installed filenames and frozen membership', async t => {
+ const f = await videoFixture(t, async url => {
+  assert.deepEqual(JSON.parse(new URL(url).searchParams.get('selection')), {ids: [112, 111]});
+  return json({library_id: pack.library_id, media: resolvedVideos});
+ });
+ const selection = {pack_id: pack.id, expected_revision: 1};
+ const result = await f.call('videoprepare', selection);
+ assert.deepEqual(result.media, installedVideos.map(({id, file}) => ({id, file, url: `/api/media/${id}/stream`})));
+ assert.equal(result.archive, 'fanservice-test-123.chpack');
+ assert.equal(result.library_id, pack.library_id);
+ assert.equal(result.origin, 'http://127.0.0.1:42169');
+ assert.equal(result.generation, 1);
+ assert.equal(result.epoch, '123-1');
+ assert.equal(typeof result.profile_id, 'string');
+ assert.equal(Object.isFrozen(result.media), true);
+ await assert.rejects(f.call('videoprepare', {...selection, expected_revision: 0}), /profile changed/);
+ f.state.native_catalog.packs[0].enabled = false;
+ await f.pulse();
+ await assert.rejects(f.call('videoprepare', selection), /Enable this owned pack/);
+});
+
+test('native video preparation validates large packs using the Server explicit-ID limit', async t => {
+ const videos = Array.from({length: 501}, (_, index) => ({id: 900 - index, file: `media/${index}.mp4`, type: 'video'}));
+ const batchSizes = [];
+ const f = await videoFixture(t, async url => {
+  const {ids} = JSON.parse(new URL(url).searchParams.get('selection'));
+  batchSizes.push(ids.length);
+  const media = ids.reverse().map(id => ({id, type: 'video', url: `/api/media/${id}/stream`}));
+  return json({library_id: pack.library_id, media});
+ }, videos);
+ const result = await f.call('videoprepare', {pack_id: pack.id, expected_revision: 1});
+ assert.deepEqual(batchSizes, [500, 1]);
+ assert.deepEqual(result.media.map(item => item.id), videos.map(item => item.id));
+});
+
+test('native video preparation rejects different libraries, stale profile and invalid routes', {timeout: 3000}, async t => {
+ const selection = {pack_id: pack.id, expected_revision: 1};
+ const entering = Promise.withResolvers();
+ const response = Promise.withResolvers();
+ const f = await videoFixture(t, () => { entering.resolve(); return response.promise; });
+ const pending = f.call('videoprepare', selection);
+ const rejected = assert.rejects(pending, /profile|stale|generation/i);
+ await entering.promise;
+ f.state.slot = 'AnotherProfile';
+ await f.pulse();
+ response.resolve(json({library_id: pack.library_id, media: resolvedVideos}));
+ await rejected;
+
+ const different = await videoFixture(t, async () => json({library_id: 'other-library', media: resolvedVideos}));
+ await assert.rejects(different.call('videoprepare', selection), /different library/i);
+ const badRoutes = resolvedVideos.map(item => ({...item, url: `${item.url}?spoof=1`}));
+ const invalid = await videoFixture(t, async () => json({library_id: pack.library_id, media: badRoutes}));
+ await assert.rejects(invalid.call('videoprepare', selection), /invalid native video stream/i);
+});
 test('native soundtrack accepts accents and rejects unsupported recording-bound maps before commands',async t=>{
  let manifest=structuredClone(music);manifest.beatmap.beats[0].type='accent';const f=await fixture(t,async()=>json(manifest));
  const prepared=await f.call('musicprepare',{track_id:1});const lines=(await fs.readFile(path.join(f.runtimeDir,'.fanservice-music-command.'+prepared.command_nonce),'utf8')).split('\n');

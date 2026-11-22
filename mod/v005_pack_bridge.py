@@ -330,17 +330,36 @@ def _discard_cache(quarantine, expected):
         return str(backup)
 
 
-def install(game_root, archive_path, custom_id=None):
+def install(game_root, archive_path, custom_id=None, *, live_source=None):
     # Validate before creating a pack directory, including on unsupported builds.
     manifest = validate_archive(archive_path)
+    if live_source is not None:
+        _validate_live_source(live_source, manifest)
     source_digest = digest(archive_path)
     identity = _identity(custom_id) if custom_id is not None else 'custom:' + str(uuid.uuid4())
     pack_dir = _pack_directory(game_root)
     with _locked(pack_dir):
-        return _install_locked(pack_dir, archive_path, manifest, source_digest, identity)
+        return _install_locked(pack_dir, archive_path, manifest, source_digest, identity, live_source)
 
 
-def _install_locked(pack_dir, archive_path, manifest, source_digest, identity):
+def _validate_live_source(live_source, manifest):
+    if (not isinstance(live_source, dict) or set(live_source) != {'origin', 'library_id', 'media'}
+            or any(not isinstance(live_source[key], str) or not 0 < len(live_source[key]) <= limit
+                   for key, limit in (('origin', 2048), ('library_id', 128)))
+            or not isinstance(live_source['media'], list)
+            or len(live_source['media']) != len(manifest['media'])):
+        raise ValueError('Invalid Server pack source metadata.')
+    ids = set()
+    for source, entry in zip(live_source['media'], manifest['media']):
+        if (not isinstance(source, dict) or set(source) != {'id', 'file', 'type'}
+                or type(source['id']) is not int or not 0 < source['id'] <= 2**53 - 1
+                or source['id'] in ids
+                or source['file'] != f"media/{entry['file']}" or source['type'] != entry['type']):
+            raise ValueError('Server media mapping does not match the native pack manifest.')
+        ids.add(source['id'])
+
+
+def _install_locked(pack_dir, archive_path, manifest, source_digest, identity, live_source=None):
     records = _ledger(pack_dir)
     previous = records.get(identity)
     label = re.sub(r'[^a-z0-9]+', '-', manifest['name'].lower()).strip('-')[:48] or 'pack'
@@ -388,6 +407,8 @@ def _install_locked(pack_dir, archive_path, manifest, source_digest, identity):
                 'payload_hashes': _payload_hashes(destination),
                 'cache_invalidated': quarantine is not None,
                 'native_runtime_adapter_supported': False}
+        if live_source is not None:
+            receipt['live_source'] = live_source
         records[identity] = dict(receipt, filename=destination.name)
         _write_ledger(pack_dir, records)
         committed = True

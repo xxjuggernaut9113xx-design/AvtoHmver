@@ -9,12 +9,34 @@ import {CompanionStore,sanitizeDefinitions,NATIVE_BUILD} from './companion-store
 import {deliverServerMusic} from './music-delivery.mjs';
 
 const MARKER='FANSERVICE_COMPANION_1',LIMIT=65536,REPLY_LIMIT=4*1024*1024;
-const actions=new Set(['companionread','definitions','definitionsbegin','definitionschunk','definitionscommit','snapshotdownload','snapshotdelete','synchandshake','syncconfigure','syncupload','syncpreview','syncapply','musicprepare','musicdeliver','sessionrelease']);
+const actions=new Set(['companionread','definitions','definitionsbegin','definitionschunk','definitionscommit','snapshotdownload','snapshotdelete','synchandshake','syncconfigure','syncupload','syncpreview','syncapply','musicprepare','videoprepare','musicdeliver','sessionrelease']);
 const integer=(value,min=0)=>Number.isSafeInteger(value)&&value>=min;
 const object=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
 const token=value=>typeof value==='string'&&/^[0-9-]{1,160}$/.test(value)&&/[0-9]/.test(value);
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const clone=value=>JSON.parse(JSON.stringify(value));
+
+function livePackSource(receipt, configuredOrigin) {
+ const source = receipt.live_source;
+ if (!object(source) || source.origin !== configuredOrigin || typeof source.library_id !== 'string' ||
+     !source.library_id || source.library_id.length > 128 || !object(receipt.payload_hashes) ||
+     !Array.isArray(source.media) || !source.media.length || source.media.length > 10000) {
+  throw Error('Stage this owned pack from the configured Server before preparing video.');
+ }
+ const ids = new Set();
+ const files = new Set();
+ for (const item of source.media) {
+  if (!object(item) || !integer(item.id, 1) || !['image', 'video'].includes(item.type) ||
+      typeof item.file !== 'string' || !/^media\/[^/\\:\x00-\x1f]+\.[a-z0-9]+$/i.test(item.file) ||
+      !/^[a-f0-9]{64}$/.test(receipt.payload_hashes[item.file] ?? '') ||
+      ids.has(item.id) || files.has(item.file.toLowerCase())) {
+   throw Error('The installed Server media mapping is invalid.');
+  }
+  ids.add(item.id);
+  files.add(item.file.toLowerCase());
+ }
+ return source;
+}
 
 async function directory(value){
  if(typeof value!=='string'||!path.isAbsolute(value))throw Error('An absolute native companion directory is required.');
@@ -65,17 +87,18 @@ export class NativeCompanionHost {
  async serverOrigin(){return origin((await readRegular(path.join(this.runtimeDir,'server-origin.txt'),2048)).trim());}
  async context(){const state=heartbeat(JSON.parse(await readRegular(path.join(this.runtimeDir,'.fanservice-companion.state'),REPLY_LIMIT)),this.now(),this.buildId);return {state,identity:identity(state),origin:await this.serverOrigin(),started_at:this.now()};}
  async assertCurrent(captured){if(this.stopSignal?.aborted)throw Error('Native companion is stopping; local data was retained.');if(this.now()-captured.started_at>600)throw Error('Native companion operation timed out; previous local data was retained.');if(captured.request_packet&&await readRegular(path.join(this.runtimeDir,'.fanservice-companion.request'),LIMIT)!==captured.request_packet)throw Error('Native request was cancelled or replaced.');const current=await this.context();if(current.identity!==captured.identity||current.origin!==captured.origin)throw Error('Native profile, menu or Server changed; stale work was discarded.');}
- async authorize(context,packId,{enabled=false}={}){
+ async authorize(context,packId,{enabled=false,live=false}={}){
   const catalog=context.state.native_catalog;if(!object(catalog)||!Array.isArray(catalog.packs)||catalog.packs.length>10000)throw Error('Authoritative native catalog is unavailable.');
   const packs=catalog.packs.filter(pack=>object(pack)&&typeof pack.id==='string'&&/^fanservice-[a-z0-9-]+$/.test(pack.id)&&pack.owned===true&&(!enabled||pack.enabled===true));
-  if(packId===undefined){if(!packs.length)throw Error('Enable an owned fanservice pack in original Unlocks first.');return JSON.stringify(packs.map(pack=>pack.id).sort());}
+  if(packId===undefined&&!live){if(!packs.length)throw Error('Enable an owned fanservice pack in original Unlocks first.');return JSON.stringify(packs.map(pack=>pack.id).sort());}
   if(typeof packId!=='string'||!/^custom:[A-Za-z0-9_-]{1,128}$/.test(packId))throw Error('Invalid custom pack identity.');
   const packDirectory=await directory(path.join(this.gameRoot,nativeBuildConfig(this.buildId).packDirectory)),ledger=JSON.parse(await readRegular(path.join(packDirectory,'.fanservice-receipts.json'),REPLY_LIMIT));
   if(!object(ledger)||ledger.version!==1||!object(ledger.packs))throw Error('Native pack receipt ledger is invalid.');const filenames=new Set();
   for(const [id,receipt]of Object.entries(ledger.packs)){if(!/^custom:[A-Za-z0-9_-]{1,128}$/.test(id)||!object(receipt)||receipt.custom_id!==id||receipt.build_id!==this.buildId||!/^fanservice-[a-z0-9-]+\.chpack$/.test(receipt.filename)||!(/^[a-f0-9]{64}$/).test(receipt.sha256)||filenames.has(receipt.filename))throw Error('Native pack receipt ledger is unsafe.');filenames.add(receipt.filename);}
-  const receipt=Object.hasOwn(ledger.packs,packId)?ledger.packs[packId]:null;if(!receipt||!packs.some(pack=>pack.id===receipt.filename.slice(0,-7)))throw Error(enabled?'Enable this owned pack in original Unlocks first.':'Purchase this pack in original Unlocks first.');return JSON.stringify([receipt.filename,receipt.sha256]);
+  const receipt=Object.hasOwn(ledger.packs,packId)?ledger.packs[packId]:null;if(!receipt||!packs.some(pack=>pack.id===receipt.filename.slice(0,-7)))throw Error(enabled?'Enable this owned pack in original Unlocks first.':'Purchase this pack in original Unlocks first.');
+  return JSON.stringify(live ? [receipt.filename, receipt.sha256, livePackSource(receipt, context.origin)] : [receipt.filename, receipt.sha256]);
  }
- async authorizationGuard(context,packId,options){const authorization=await this.authorize(context,packId,options);return async()=>{await this.assertCurrent(context);const current=await this.context();if(await this.authorize(current,packId,options)!==authorization)throw Error('Native pack authorization changed; work was discarded.');};}
+ async authorizationGuard(context,packId,options){const authorization=await this.authorize(context,packId,options);return async()=>{await this.assertCurrent(context);const current=await this.context();if(await this.authorize(current,packId,options)!==authorization)throw Error('Native pack authorization changed; work was discarded.');return authorization;};}
  async store(context){const key=JSON.stringify([this.buildId,context.state.slot,context.state.user_index]);if(!this.stores.has(key))this.stores.set(key,await CompanionStore.open({root:this.storeRoot,gameRoot:this.gameRoot,buildId:this.buildId,slot:context.state.slot,userIndex:context.state.user_index,limits:this.storeLimits}));return this.stores.get(key);}
  async json(url,{method='GET',headers={},body,assertCurrent=async()=>{}}={}){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),this.timeoutMs);try{await assertCurrent();const response=await this.fetch(url,{method,headers:{...headers,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,signal:this.stopSignal?AbortSignal.any([controller.signal,this.stopSignal]):controller.signal,redirect:'error',credentials:'same-origin'});if(response.url&&new URL(response.url).origin!==new URL(url).origin)throw Error('Server request changed origin.');let bytes=0;const parts=[];if(response.body){for await(const chunk of response.body){bytes+=chunk.length;if(bytes>REPLY_LIMIT)throw Error('Server response exceeds 4 MiB.');parts.push(Buffer.from(chunk));}}else{const data=Buffer.from(await response.arrayBuffer());bytes=data.length;if(bytes>REPLY_LIMIT)throw Error('Server response exceeds 4 MiB.');parts.push(data);}const value=JSON.parse(Buffer.concat(parts).toString('utf8'));await assertCurrent();if(!response.ok)throw Error(value.error||`Server request failed (HTTP ${response.status}).`);return value;}catch(error){if(controller.signal.aborted)throw Error('Server request timed out. Local companion data was retained; inspect remote revision before retrying an upload.');throw error;}finally{clearTimeout(timer);}
@@ -84,8 +107,9 @@ export class NativeCompanionHost {
  async saveConnection(store,value){await atomicFile(store.directory,'sync-connection.json',JSON.stringify(value)+'\n',{replace:true});}
  async handle(request){
   if(request.action==='musicdeliver'&&this.buildId!=='v0051-hotfix-public-a8f46896')throw Error('Original Playlist delivery requires the pinned v0.05 build.');
+  if(request.action==='videoprepare'&&this.buildId!=='v0051-hotfix-public-a8f46896')throw Error('Native video preparation requires the pinned v0.05 build.');
   if(!actions.has(request.action))throw Error('Unsupported native companion action.');const context=await this.context();if(request.source_packet)context.request_packet=request.source_packet;if(request.generation!==context.state.generation||request.epoch!==context.state.epoch)throw Error('Native request belongs to a stale generation.');
-  const store=await this.store(context),payload=request.payload;let assertCurrent=()=>this.assertCurrent(context);if(['snapshotdownload','snapshotdelete','musicprepare'].includes(request.action))assertCurrent=await this.authorizationGuard(context,payload.pack_id,{enabled:request.action==='musicprepare'});await assertCurrent();
+  const store=await this.store(context),payload=request.payload;let assertCurrent=()=>this.assertCurrent(context);if(['snapshotdownload','snapshotdelete','musicprepare','videoprepare'].includes(request.action))assertCurrent=await this.authorizationGuard(context,payload.pack_id,{enabled:['musicprepare','videoprepare'].includes(request.action),live:request.action==='videoprepare'});await assertCurrent();
   if(request.action==='musicdeliver'){
    if(Object.keys(payload).some(key=>!['track_id','expected_revision'].includes(key))||!integer(payload.track_id,1))throw Error('Select a positive Server soundtrack ID.');
    const revision=(await store.read()).revision;if(payload.expected_revision!==revision)throw Error('Companion definitions changed; refresh before delivering music.');
@@ -135,7 +159,54 @@ export class NativeCompanionHost {
    return store.downloadSnapshot(pack.id,{manifest,music,origin:context.origin,fetch:this.fetch,signal:this.stopSignal,expectedRevision:current.revision,assertCurrent});
   }
   if(request.action==='musicprepare')return this.prepareMusic(request,context,store,assertCurrent);
+  if(request.action==='videoprepare')return this.prepareVideo(request,context,store,assertCurrent);
   throw Error('Unsupported native companion action.');
+ }
+ async prepareVideo(request, context, store, assertCurrent) {
+  const payload = request.payload;
+  if (Object.keys(payload).some(key => !['pack_id', 'expected_revision'].includes(key))) {
+   throw Error('Select an installed live pack and a companion revision.');
+  }
+  const [archive, archiveHash, source] = JSON.parse(await assertCurrent());
+  const current = await store.read();
+  const pack = current.packs.find(item => item.id === payload.pack_id);
+  if (!pack || pack.library_id !== source.library_id) {
+   throw Error('Save the installed pack definition for this Server library first.');
+  }
+  if (payload.expected_revision !== current.revision) {
+   throw Error('Companion profile changed before video preparation.');
+  }
+  const videos = source.media.filter(item => item.type === 'video');
+  if (!videos.length) throw Error('The installed pack has no live video members.');
+  const media = [];
+  // The resolve route accepts at most 500 explicit IDs per request.
+  for (let offset = 0; offset < videos.length; offset += 500) {
+   const batch = videos.slice(offset, offset + 500);
+   const url = new URL('/api/fanservice/v1/resolve', context.origin);
+   url.searchParams.set('selection', JSON.stringify({ids: batch.map(item => item.id)}));
+   const result = await this.json(url, {assertCurrent});
+   if (!object(result) || result.library_id !== source.library_id || !Array.isArray(result.media) ||
+       result.media.length !== batch.length) {
+    throw Error('Server returned a different library or different installed video members.');
+   }
+   const resolved = new Map(result.media.filter(object).map(item => [item.id, item]));
+   for (const item of batch) {
+    const candidate = resolved.get(item.id);
+    const stream = `/api/media/${item.id}/stream`;
+    if (candidate?.type !== 'video' || candidate.url !== stream) {
+     throw Error('Server returned an invalid native video stream.');
+    }
+    media.push(Object.freeze({id: item.id, file: item.file, url: stream}));
+   }
+  }
+  if ((await store.read()).revision !== current.revision) {
+   throw Error('Companion profile changed during video preparation.');
+  }
+  await assertCurrent();
+  return Object.freeze({protocol: 1, session_id: `native-video-${request.nonce}`, pack_id: pack.id,
+   archive, archive_sha256: archiveHash, library_id: source.library_id,
+   profile_id: store.binding.profile_id, origin: context.origin, generation: context.state.generation,
+   epoch: context.state.epoch, revision: current.revision, media: Object.freeze(media)});
  }
  async synchronize(request,context,store){
   const payload=request.payload,current=await store.read(),connection=await this.connection(store),connectionTag=digest(JSON.stringify(connection));if(connection.origin!==context.origin)throw Error('Sync connection belongs to another Server; explicitly configure it for this Server.');

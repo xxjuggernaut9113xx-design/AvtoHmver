@@ -141,7 +141,7 @@ def resolve_and_install(
     os.close(fd)
     stage = Path(stage_name)
     try:
-        _build_chpack_to_path(
+        entries = _build_chpack_to_path(
             stage, server_url=server_url, media=deduped,
             pack_name=pack_name, pack_description=pack_description,
             unlock_cost=unlock_cost, session_id=session_id, _http_get=_http_get,
@@ -149,6 +149,7 @@ def resolve_and_install(
         return _stage_and_install(
             archive_source=stage, pack_id=pack_id, game_root=game_root,
             archive_path=archive_path,
+            live_source=_live_source(server_url, resolved.get('library_id'), deduped, entries),
         )
     finally:
         stage.unlink(missing_ok=True)
@@ -190,6 +191,29 @@ def _trusted_media_url(server_url: str, value: str) -> str:
     if actual.username or actual.password:
         raise ValueError("Resolved media URL must not contain credentials")
     return absolute
+
+
+def _live_source(server_url, library_id, media, entries):
+    # Older Server replies and noncanonical media routes still stage local packs.
+    if not isinstance(library_id, str) or not library_id or len(library_id) > 128:
+        return None
+    if any(item.get('url') not in (None, '', f"/api/media/{item['id']}/stream") for item in media):
+        return None
+    scheme, host, port = _server_origin(server_url)
+    if ':' in host:
+        host = f'[{host}]'
+    else:
+        host = host.encode('idna').decode('ascii')
+    if port is not None and port != {'http': 80, 'https': 443}[scheme]:
+        host = f'{host}:{port}'
+    return {
+        'origin': f'{scheme}://{host}',
+        'library_id': library_id,
+        'media': [
+            {'id': int(item['id']), 'file': f"media/{entry['file']}", 'type': entry['type']}
+            for item, entry in zip(media, entries)
+        ],
+    }
 
 
 def _safe_leaf(value: Any) -> str:
@@ -351,7 +375,7 @@ def _build_chpack_to_path(
     unlock_cost: int,
     session_id: str,
     _http_get=None,
-) -> None:
+) -> List[Dict[str, Any]]:
     """Stream resolved media into a bounded, file-backed ZIP archive."""
     if not 1 <= len(media) <= _MAX_ARCHIVE_ENTRIES - 1:
         raise ValueError("Resolved media count exceeds the native archive entry limit")
@@ -392,6 +416,7 @@ def _build_chpack_to_path(
         zf.writestr("manifest.json", manifest_bytes)
     if destination.stat().st_size > _MAX_ARCHIVE_BYTES:
         raise ValueError("Generated archive exceeds the 512 MiB limit")
+    return manifest_entries
 
 
 def _stage_and_install(
@@ -400,9 +425,13 @@ def _stage_and_install(
     pack_id: str,
     game_root: Path,
     archive_path: Optional[Path],
+    live_source=None,
 ) -> Dict[str, Any]:
     """Install a completed stage, publishing an explicit output atomically."""
-    receipt = _bridge.install(game_root, archive_source, pack_id)
+    if live_source is None:
+        receipt = _bridge.install(game_root, archive_source, pack_id)
+    else:
+        receipt = _bridge.install(game_root, archive_source, pack_id, live_source=live_source)
     if archive_path is not None:
         os.replace(archive_source, archive_path)
     return receipt

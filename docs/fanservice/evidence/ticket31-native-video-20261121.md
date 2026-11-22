@@ -105,3 +105,15 @@ installed runtime still needs a session-bound URL handoff and tests for
 buffering and stale responses. The probe used a fixed two-clip map and
 stopped after 20 redirects. Instrumentation detached, the previous Lua
 probe was restored, and the game, proxy, and Server exited.
+
+## Prepared video mapping
+
+A live-staged archive now records the exact native media filenames and
+their Server IDs in its bridge receipt. The native companion reads that
+receipt only for a currently owned and enabled pack, revalidates the
+frozen video IDs with the configured Server, and rejects wrong libraries,
+changed profile generations, and altered stream routes. It returns the
+receipt identity, preparation identity, and ordered filename map through
+the existing companion transport. The preparing command does not open
+media. The installed decoder consumer and live buffering acceptance
+remain outstanding.

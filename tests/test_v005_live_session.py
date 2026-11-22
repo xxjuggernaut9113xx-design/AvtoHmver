@@ -16,6 +16,35 @@ import v005_pack_bridge as bridge
 
 
 class LiveSessionPayloadTests(unittest.TestCase):
+    def test_install_records_the_server_ids_for_the_exact_packed_filenames(self):
+        def get(url):
+            if '/resolve?' in url:
+                return json.dumps({
+                    'library_id': 'fixture-library',
+                    'media': [
+                        {'id': 112, 'type': 'video', 'tags': ['slow'], 'url': '/api/media/112/stream'},
+                        {'id': 111, 'type': 'image', 'tags': ['fast']},
+                    ],
+                }).encode()
+            return b'fixture media'
+
+        with tempfile.TemporaryDirectory() as directory, \
+                mock.patch.object(bridge, 'identify', return_value={'build_id': bridge.TARGET}):
+            root = Path(directory)
+            receipt = live.resolve_and_install(
+                'http://127.0.0.1:42168', 'custom:live', root,
+                selection={'ids': [112, 111]}, _http_get=get,
+            )
+            self.assertEqual(receipt['live_source'], {
+                'origin': 'http://127.0.0.1:42168',
+                'library_id': 'fixture-library',
+                'media': [
+                    {'id': 112, 'file': 'media/0_slow.mp4', 'type': 'video'},
+                    {'id': 111, 'file': 'media/1_fast.png', 'type': 'image'},
+                ],
+            })
+            self.assertEqual(bridge.list_installed(root)[0]['live_source'], receipt['live_source'])
+
     def test_archive_contains_fetched_media_bytes_and_validates(self):
         image = base64.b64decode(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4"
