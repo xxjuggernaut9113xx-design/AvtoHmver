@@ -19,12 +19,12 @@ test('service worker retires only its older shell generations after current shel
 test('offline fetch uses the current shell rather than any older matching cache',async()=>{
  const w=worker();w.data.set('fanservice-shell-v1',new Map([['https://test.invalid/fanservice/rules.js',new Response('stale')]]));
  await w.lifecycle('install');w.setNetwork(async()=>{throw Error('offline');});
- const response=await w.request('https://test.invalid/fanservice/rules.js?session=one');assert.match(await response.text(),/^fanservice-shell-v40:/);
+ const response=await w.request('https://test.invalid/fanservice/rules.js?session=one');assert.match(await response.text(),/^fanservice-shell-v41:/);
  for(const page of ['index.html','play.html']){
   const html=fs.readFileSync(require.resolve('../static/fanservice/'+page),'utf8');
   for(const [,script] of html.matchAll(/<script src="([^"]+)"/g)){
    const cached=await w.request('https://test.invalid/fanservice/'+script);
-   assert.match(await cached.text(),/^fanservice-shell-v40:/,`${page} requires ${script} offline`);
+   assert.match(await cached.text(),/^fanservice-shell-v41:/,`${page} requires ${script} offline`);
   }
  }
  assert.equal((await w.request('https://test.invalid/fanservice/not-cached')).type,'error');

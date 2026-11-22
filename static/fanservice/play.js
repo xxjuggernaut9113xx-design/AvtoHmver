@@ -7,9 +7,15 @@ let specialEvents;
 let favorites=null;
 let musicBuffering=false,musicLeadIn=0,musicStarting=false,restorePosition=null;
 let finishHold;
+const mediaRecovery={packIds:[],snapshots:new Map(),pending:null,degraded:false,generation:0};
+let currentMediaUrl;
 const mediaStatus=document.createElement('p');mediaStatus.id='media-status';mediaStatus.setAttribute('role','status');$('voice-status').after(mediaStatus);
 const meterValue=document.createElement('span');meterValue.id='meter-value';$('meter').after(meterValue);
-for(const id of ['image','video'])FanserviceMedia.observe($(id),text=>{mediaStatus.textContent=text;if(/failed|unavailable|error/i.test(text))status(text);});
+for(const id of ['image','video']){
+ const node=$(id);
+ FanserviceMedia.observe(node,text=>{mediaStatus.textContent=text;if(/failed|unavailable|error/i.test(text))status(text);});
+ node.addEventListener('error',()=>void recoverMedia(node));
+}
 function status(text){$('status').textContent=text;}
 const element=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
 function action(text,fn){const button=element('button',text);button.type='button';button.onclick=()=>Promise.resolve().then(fn).catch(error=>status(error.message));return button;}
@@ -313,8 +319,11 @@ function cancelMediaGesture(){
 new ResizeObserver(cancelMediaGesture).observe($('stage'));
 $('image').addEventListener('load',cancelMediaGesture);$('video').addEventListener('loadedmetadata',cancelMediaGesture);
 function playVisualMedia(){
- if($('video').hidden)return;
- $('video').play().catch(error=>status('Video access failed: '+error.message));
+ const video=$('video'),generation=mediaRecovery.generation,url=currentMediaUrl;
+ if(video.hidden)return;
+ video.play().catch(error=>{
+  if(error.name!=='AbortError'&&generation===mediaRecovery.generation&&url===currentMediaUrl)status('Video access failed: '+error.message);
+ });
  $('background-video').play().catch(()=>{});
 }
 function seekMedia(position){
@@ -322,16 +331,108 @@ function seekMedia(position){
  const apply=()=>{if(currentMedia!==item||token!==mediaSeekToken)return;if(Math.abs($('video').currentTime-position)>.05)$('video').currentTime=position;else pendingMediaSeek=null;};
  if($('video').readyState>0)apply();else $('video').addEventListener('loadedmetadata',apply,{once:true});
 }
+const recoveryMediaKey=item=>item.type+':'+item.id;
+function liveMediaUrl(item){
+ const value=item.live_url??(!item.local&&!item.storage_key?item.url:null);
+ if(!value)return null;
+ try{
+  const url=new URL(value,store.server());
+  return ['http:','https:'].includes(url.protocol)&&url.origin===store.server()?url.href:null;
+ }catch{return null;}
+}
+function savedMediaUrl(item){
+ return item.storage_key?item.url:mediaRecovery.snapshots.get(recoveryMediaKey(item));
+}
+function loadRecoverySnapshots(){
+ if(mediaRecovery.pending)return mediaRecovery.pending;
+ mediaRecovery.pending=(async()=>{
+  const wanted=new Set(media.filter(item=>liveMediaUrl(item)&&!item.storage_key).map(recoveryMediaKey));
+  for(const packId of mediaRecovery.packIds){
+   if(!wanted.size||pageHidden||finished||settling)break;
+   const pinId=sessionId+':'+packId,existing=pinnedPacks.includes(packId);
+   try{
+    if(!existing){
+     const snapshot=await store.savedSnapshot(library,packId);
+     if(!snapshot?.media.some(item=>wanted.has(recoveryMediaKey(item)))||pageHidden||finished||settling)continue;
+     pinnedPacks.push(packId);
+    }
+    const saved=existing?await store.snapshot(library,packId,pinId):await store.pinSnapshot(library,packId,pinId);
+    for(const item of saved.media){
+     const key=recoveryMediaKey(item);
+     if(wanted.delete(key))mediaRecovery.snapshots.set(key,item.url);
+    }
+   }catch{
+    if(!existing&&pinnedPacks.includes(packId)){
+     try{await store.releaseSession(pinId);pinnedPacks=pinnedPacks.filter(id=>id!==packId);}catch{/* Retry during session cleanup. */}
+    }
+   }
+  }
+ })();
+ return mediaRecovery.pending;
+}
+function currentMediaRequest(item,generation){
+ if(finished||settling||pageHidden||currentMedia!==item||mediaRecovery.generation!==generation)return false;
+ try{store.assertServer();return true;}catch{return false;}
+}
+function recoverMedia(node){
+ const item=currentMedia,generation=mediaRecovery.generation;
+ if(!started||!item||node.hidden||node.error?.code===1||currentMediaUrl!==liveMediaUrl(item)||node.src!==currentMediaUrl)return;
+ if(!currentMediaRequest(item,generation))return;
+ mediaRecovery.degraded=true;
+ return useSavedMedia(item,generation);
+}
+async function useSavedMedia(item,generation){
+ await loadRecoverySnapshots();
+ if(!mediaRecovery.degraded||!currentMediaRequest(item,generation)||currentMediaUrl!==liveMediaUrl(item))return;
+ const fallback=savedMediaUrl(item);
+ if(!fallback){
+  $('source').textContent='Server media unavailable · no saved copy for this item';
+  checkpoint(true);
+  return;
+ }
+ $('source').textContent='Server media unavailable · playing saved snapshot';
+ displayMedia(item,fallback,mediaPosition,{restart:true});
+ checkpoint(true);
+}
+async function reconnectMedia(item,url,generation){
+ try{
+  const server=await api('/api/fanservice/v1/capabilities');
+  if(!currentMediaRequest(item,generation))return;
+  if(server.library_id!==library)throw Error('The Server library identity changed. Return to the library before resuming live media.');
+  mediaRecovery.degraded=false;
+  displayMedia(item,url,mediaView()?.position??0,{restart:true});
+  $('source').textContent='Server reconnected · playing frozen live media';
+  status('Server reconnected. Live media resumed.');
+  checkpoint(true);
+ }catch(error){
+  if(!(error instanceof ServerUnavailable)&&currentMediaRequest(item,generation))status(error.message);
+ }
+}
 function showMedia(item,position=0,{restart=false}={}){
- const video=item.type==='video',same=currentMedia?.id===item.id&&currentMedia?.type===item.type;
+ const generation=++mediaRecovery.generation,live=liveMediaUrl(item);
+ const degraded=live&&mediaRecovery.degraded;
+ const saved=degraded?savedMediaUrl(item):null;
+ const url=degraded?saved||item.url:live||item.url;
+ displayMedia(item,url,position,{restart});
+ if(degraded&&started&&restart&&!paused){
+  if(!saved)void useSavedMedia(item,generation);
+  void reconnectMedia(item,live,generation);
+ }
+}
+function displayMedia(item,url,position,{restart=false}={}){
+ const video=item.type==='video',node=$(video?'video':'image');
+ const same=currentMedia?.id===item.id&&currentMedia?.type===item.type&&currentMediaUrl===url;
+ const failed=video?node.error:node.complete&&!node.naturalWidth;
+ const reload=!same||restart&&failed;
  if(!same||restart){pauseVisualMedia();mediaSeekToken++;pendingMediaSeek=null;}currentMedia=item;mediaPosition=position;
+ currentMediaUrl=url;
  $('image').hidden=video;$('video').hidden=!video;
  $('background-image').hidden=video;$('background-video').hidden=!video;
  if(video){
-  if(!same){$('video').src=item.url;$('background-video').src=item.url;}
+  if(reload){node.src=url;$('background-video').src=url;}
   seekMedia(position);
   if(started&&!paused)playVisualMedia();
- }else if(!same){$('image').src=item.url;$('background-image').src=item.url;}
+ }else if(reload){node.src=url;$('background-image').src=url;}
  cancelMediaGesture();
 }
 function mediaView(){if(!currentMedia)return null;const time=$('video').hidden?0:$('video').currentTime;return {id:currentMedia.id,position:paused||pendingMediaSeek!==null?mediaPosition:Number.isFinite(time)&&time>0?time:mediaPosition};}
@@ -570,7 +671,7 @@ function resumeMusic(){
 }
 function checkpoint(force=false){
  if(!started||finished||!run)return;const now=performance.now();if(!force&&now-checkpointAt<1000)return;checkpointAt=now;
- try{localStorage.setItem(checkpointKey,JSON.stringify({version:1,id:sessionId,library,server:store.server(),run:run.export(),media,view:mediaView(),music,clock:{...clock},position:position(),lastBeat,category,breakUntil,speed,pinnedPacks,musicLeadIn}));}
+ try{localStorage.setItem(checkpointKey,JSON.stringify({version:1,id:sessionId,library,server:store.server(),run:run.export(),media,view:mediaView(),music,clock:{...clock},position:position(),lastBeat,category,breakUntil,speed,pinnedPacks,musicLeadIn,recoveryPacks:mediaRecovery.packIds,mediaDegraded:mediaRecovery.degraded}));}
  catch(error){status('Session checkpoint could not be saved: '+error.message);}
 }
 function renderTower(){
@@ -888,9 +989,9 @@ audio.addEventListener('ended',()=>{if(!music||!started||paused||run.returnEdge|
 audio.addEventListener('seeked',()=>{window.FanserviceVoice.stop();vibration.cancel();if(started&&!run.returnEdge&&!run.interrupted&&!musicLeadIn&&map&&state){rules.seek(map,audio.currentTime,clock,timelineCallbacks());checkpoint(true);render();}});
 function interruptSession(){if(!started||finished)return;run.interrupt();if(!paused)$('pause').click();else checkpoint(true);}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelFinishHold();interruptSession();}updateScreenWake();});
-window.addEventListener('pagehide',()=>{pageHidden=true;interruptSession();window.FanserviceVoice.stop();vibration.cancel();cancelFinishHold();updateScreenWake();checkpoint(true);});
+window.addEventListener('pagehide',()=>{pageHidden=true;mediaRecovery.generation++;interruptSession();window.FanserviceVoice.stop();vibration.cancel();cancelFinishHold();updateScreenWake();checkpoint(true);});
 window.addEventListener('pageshow',()=>{pageHidden=false;updateScreenWake();});
-async function releasePins(){await Promise.all(pinnedPacks.map(packId=>store.releaseSession(sessionId+':'+packId)));pinnedPacks=[];}
+async function releasePins(){await mediaRecovery.pending;await Promise.all(pinnedPacks.map(packId=>store.releaseSession(sessionId+':'+packId)));pinnedPacks=[];}
 async function restoreMedia(item){
  if(item.storage_key){const saved=await store.get('files',item.storage_key);if(!saved?.blob)throw Error('Active-session media was removed or evicted.');const url=URL.createObjectURL(saved.blob);resources.push(url);return {...item,url};}
  if(item.local){const result=await store.resolveLocal({local_ids:[item.id.replace(/^local:/,'')]},store.device);if(result.unavailable)throw Error('Active-session local file is unavailable.');return result.media[0];}
@@ -961,6 +1062,9 @@ window.addEventListener('pageshow',renderSessionShell);
   restoring=true;
   if(saved.version!==1||saved.library!==library||saved.server!==store.server())throw Error('An unfinished session belongs to a different Server or unsupported version.');
   sessionId=saved.id;pinnedPacks=saved.pinnedPacks||[];media=await Promise.all(saved.media.map(restoreMedia));music=saved.music;if(music?.storage_key)music=await restoreMedia(music);installRun(FanserviceRun.Run.restore(catalog,saved.run));run.resumed=true;Object.assign(clock,saved.clock);lastBeat=saved.lastBeat??saved.position??0;category=saved.category;breakUntil=saved.breakUntil||0;speed=saved.speed||1;musicLeadIn=Math.max(0,Math.min(2,Number(saved.musicLeadIn)||0));settingsPanel.hidden=true;$('source').textContent='Unfinished session restored · frozen membership';
+  mediaRecovery.packIds=saved.recoveryPacks??[];
+  mediaRecovery.degraded=saved.mediaDegraded===true;
+  if(mediaRecovery.degraded)await loadRecoverySnapshots();
   if(saved.view){const item=media.find(candidate=>candidate.id===saved.view.id&&Object.values(decks).some(pool=>pool.includes(candidate)));if(!item)throw Error('Saved current media is no longer in the frozen session. Discard the unfinished session to continue.');restoredView={item,position:Number.isFinite(saved.view.position)&&saved.view.position>=0?saved.view.position:0};}
   run.interrupt();
  }else{
@@ -989,6 +1093,7 @@ window.addEventListener('pageshow',renderSessionShell);
    }
    $('source').textContent=`Saved snapshots · ${enabled.length} enabled packs · ${savedAt}`;
   }else{
+   mediaRecovery.packIds=enabled.filter(needsServer).map(pack=>pack.id);
    const track=Number(params.get('track'));
    try{
     for(const pack of enabled)manifests[pack.id]=await loadManifest(pack);
@@ -998,8 +1103,13 @@ window.addEventListener('pageshow',renderSessionShell);
     if(!(error instanceof ServerUnavailable)||track)throw error;
     store.assertServer();
     manifests={};
-    for(const pack of enabled)manifests[pack.id]=await loadManifest(pack,{snapshot:!!needsServer(pack)});
+    for(const pack of enabled){
+     const manifest=await loadManifest(pack,{snapshot:!!needsServer(pack)});
+     manifests[pack.id]={...manifest,media:manifest.media.map(item=>Number.isSafeInteger(item.id)&&item.id>0&&!item.local?
+      {...item,live_url:new URL(`/api/media/${item.id}/stream`,store.server()).href}:item)};
+    }
     store.assertServer();
+    mediaRecovery.degraded=true;
     $('source').textContent='Server unavailable · saved snapshots frozen for this session';
    }
   }
