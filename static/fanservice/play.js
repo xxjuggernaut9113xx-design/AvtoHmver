@@ -13,7 +13,26 @@ for(const id of ['image','video'])FanserviceMedia.observe($(id),text=>{mediaStat
 function status(text){$('status').textContent=text;}
 const element=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
 function action(text,fn){const button=element('button',text);button.type='button';button.onclick=()=>Promise.resolve().then(fn).catch(error=>status(error.message));return button;}
-async function api(path){store.assertServer();const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);try{const response=await fetch(new URL(path,store.server()),{credentials:'same-origin',signal:controller.signal});const value=await response.json();store.assertServer();if(value.library_id!==undefined&&value.library_id!==library)throw Error('The Server library identity changed. Return to the library before starting another session.');if(!response.ok)throw Error(value.error||`Server ${response.status}`);return value;}catch(error){if(controller.signal.aborted)throw Error('Server request timed out. Saved phone files and snapshots remain available.');throw error;}finally{clearTimeout(timer);}}
+class ServerUnavailable extends Error {}
+async function api(path){
+ store.assertServer();
+ const url=new URL(path,store.server()),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+ try{
+  let response;
+  try{response=await fetch(url,{credentials:'same-origin',signal:controller.signal});}
+  catch(error){store.assertServer();throw new ServerUnavailable('The Server could not be reached.',{cause:error});}
+  store.assertServer();
+  if([502,503,504].includes(response.status))throw new ServerUnavailable(`Server unavailable (${response.status}).`);
+  const value=await response.json();
+  store.assertServer();
+  if(value.library_id!==undefined&&value.library_id!==library)throw Error('The Server library identity changed. Return to the library before starting another session.');
+  if(!response.ok)throw Error(value.error||`Server ${response.status}`);
+  return value;
+ }catch(error){
+  if(controller.signal.aborted){store.assertServer();throw new ServerUnavailable('Server request timed out. Saved phone files and snapshots remain available.');}
+  throw error;
+ }finally{clearTimeout(timer);}
+}
 async function readJSON(path){const response=await fetch(path);if(!response.ok)throw Error('Gameplay specification unavailable: '+path);return response.json();}
 const settingsPanel=element('section'),modeSelect=element('select'),objectiveSelect=element('select'),targetInput=element('input'),roundsInput=element('input'),objectiveLabel=element('label'),roundsLabel=element('label');
 const lootChoice=element('input'),lootLabel=element('label','Enable loot bar');lootChoice.type='checkbox';lootChoice.id='loot-enabled';lootLabel.prepend(lootChoice);
@@ -945,14 +964,44 @@ window.addEventListener('pageshow',renderSessionShell);
   if(saved.view){const item=media.find(candidate=>candidate.id===saved.view.id&&Object.values(decks).some(pool=>pool.includes(candidate)));if(!item)throw Error('Saved current media is no longer in the frozen session. Discard the unfinished session to continue.');restoredView={item,position:Number.isFinite(saved.view.position)&&saved.view.position>=0?saved.view.position:0};}
   run.interrupt();
  }else{
-  const manifests={},enabled=profile.packs.filter(pack=>pack.owned&&pack.enabled);
+  let manifests={};
+  const enabled=profile.packs.filter(pack=>pack.owned&&pack.enabled);
+  const needsServer=pack=>pack.selection.ids.length||pack.selection.rules.length;
+  async function loadManifest(pack,{snapshot=false}={}){
+   if(snapshot){
+    pinnedPacks.push(pack.id);
+    const saved=await store.pinSnapshot(library,pack.id,sessionId+':'+pack.id);
+    if(saved.library_id!==pack.library_id)throw Error(`Pack ${pack.name}: saved snapshot belongs to another library.`);
+    return saved;
+   }
+   const manifest=needsServer(pack)?await api('/api/fanservice/v1/resolve?selection='+encodeURIComponent(JSON.stringify({ids:pack.selection.ids,rules:pack.selection.rules}))):{library_id:pack.library_id,media:[]};
+   const local=await store.resolveLocal(pack.selection,pack.device_id);
+   if(local.unavailable)throw Error(`Pack ${pack.name} has ${local.unavailable} unavailable device-local members.`);
+   const remote=manifest.media.map(item=>({...item,url:new URL(item.url,store.server()).href}));
+   return {...manifest,media:[...remote,...local.media]};
+  }
   if(params.has('snapshot')){
    const selected=enabled.find(pack=>pack.id===params.get('snapshot'));if(!selected)throw Error('Enable this owned snapshot pack before playing it.');let savedAt;
-   for(const pack of enabled){if(pack.id===selected.id||pack.selection.ids.length||pack.selection.rules.length){const snapshot=await store.pinSnapshot(library,pack.id,sessionId+':'+pack.id);pinnedPacks.push(pack.id);if(snapshot.library_id!==pack.library_id)throw Error(`Pack ${pack.name}: saved snapshot belongs to another library.`);manifests[pack.id]={library_id:snapshot.library_id,media:snapshot.media};if(pack.id===selected.id){music=snapshot.music;savedAt=snapshot.saved_at;}}else{const local=await store.resolveLocal(pack.selection,pack.device_id);if(local.unavailable)throw Error(`Pack ${pack.name} has ${local.unavailable} unavailable device-local members.`);manifests[pack.id]={library_id:pack.library_id,media:local.media};}}
+   for(const pack of enabled){
+    const manifest=await loadManifest(pack,{snapshot:pack===selected||!!needsServer(pack)});
+    manifests[pack.id]=manifest;
+    if(pack===selected){music=manifest.music;savedAt=manifest.saved_at;}
+   }
    $('source').textContent=`Saved snapshots · ${enabled.length} enabled packs · ${savedAt}`;
   }else{
-   for(const pack of enabled){const manifest=pack.selection.ids.length||pack.selection.rules.length?await api('/api/fanservice/v1/resolve?selection='+encodeURIComponent(JSON.stringify({ids:pack.selection.ids,rules:pack.selection.rules}))):{library_id:pack.library_id,media:[]};const local=await store.resolveLocal(pack.selection,pack.device_id);if(local.unavailable)throw Error(`Pack ${pack.name} has ${local.unavailable} unavailable device-local members.`);manifest.media=manifest.media.map(item=>({...item,url:new URL(item.url,store.server()).href}));manifest.media.push(...local.media);manifests[pack.id]=manifest;}
-   const track=Number(params.get('track'));if(track)music=await api(`/api/fanservice/v1/music/${track}/manifest`);$('source').textContent='Live contents resolved · frozen for this session';
+   const track=Number(params.get('track'));
+   try{
+    for(const pack of enabled)manifests[pack.id]=await loadManifest(pack);
+    if(track)music=await api(`/api/fanservice/v1/music/${track}/manifest`);
+    $('source').textContent='Live contents resolved · frozen for this session';
+   }catch(error){
+    if(!(error instanceof ServerUnavailable)||track)throw error;
+    store.assertServer();
+    manifests={};
+    for(const pack of enabled)manifests[pack.id]=await loadManifest(pack,{snapshot:!!needsServer(pack)});
+    store.assertServer();
+    $('source').textContent='Server unavailable · saved snapshots frozen for this session';
+   }
   }
   media=FanserviceModel.freezeSession(profile,manifests).media;if(music)modeSelect.value=2;settingsChanged();installRun(makeRun());
  }
