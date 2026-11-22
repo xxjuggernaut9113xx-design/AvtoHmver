@@ -117,3 +117,20 @@ receipt identity, preparation identity, and ordered filename map through
 the existing companion transport. The preparing command does not open
 media. The installed decoder consumer and live buffering acceptance
 remain outstanding.
+
+## Delayed range response during Classic gameplay
+
+A second run with the same game and packaged Server again redirected
+the two fixture filenames to their matching Server IDs. During active
+Classic gameplay, the loopback proxy held one HTTP 206 response for
+clip 111 (`bytes=0-`) for 2.5 seconds. The game decoder's open returned
+success after 2,517 ms on a worker thread. The game-thread heartbeat
+continued throughout the delay, with a maximum observed gap of 280 ms
+across the interval.
+
+At 01:11:56.944 UTC the game logged a prepared first-frame texture for
+clip 111. At 01:12:19.437 UTC a later beat logged active streamed playback
+for that clip. This verifies recovery from the delayed worker open in
+this run. The installed runtime's decoder handoff, player-visible
+buffering feedback, and rejection of stale responses remain open.
+Instrumentation detached, and the game, proxy, and Server exited.
