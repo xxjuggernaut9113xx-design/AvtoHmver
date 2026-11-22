@@ -99,3 +99,16 @@ passed from the same source archive after storage was reclaimed. The
 46,893,568-byte executable reported `AvtoHmver Viewer 0.3.4` and had
 SHA-256 `683d48ceea1528ebb8c83783d073abc76a537f9f062f19fa7508170c9bda0d0e`.
 Authenticode reported it as unsigned.
+
+## Windows desktop installers
+
+The same source archive's `packaging/windows/build-desktop-installers.ps1`
+used the two release executables and the staged tools from
+`packaging/bundles/bundles.lock`. The Host current-user installer
+(`avtohmver-host-0.3.4-windows-current-user-setup.exe`, 146,555,216 bytes)
+had SHA-256
+`aefd057276ef884abe1b928dbf2c5c783cca0be1fc5f1465eb3c841f9fefce39`.
+It passed the 7-Zip archive integrity check, and the extracted executable
+matched the release Host SHA-256. Authenticode reported the installer as
+unsigned. The production install, reinstall, and removal checks still
+need an isolated Windows account or runner.
