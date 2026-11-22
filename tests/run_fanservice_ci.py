@@ -17,6 +17,7 @@ allowed.add('fanservice_classic_smoke.cjs')
 allowed.add('fanservice_inventory_smoke.cjs')
 allowed.add('fanservice_music_timeline_smoke.cjs')
 allowed.add('fanservice_interruption_smoke.cjs')
+allowed.add('fanservice_snapshot_startup.test.cjs')
 if not selected <= allowed:
     raise ValueError('Unknown fixture check: ' + ', '.join(sorted(selected - allowed)))
 
@@ -85,6 +86,7 @@ with (output / 'fixture.log').open('w', encoding='utf-8') as log:
         run_check('fanservice_inventory_smoke.cjs')
         run_check('fanservice_media_smoke.cjs')
         run_check('fanservice_snapshot_pins.test.cjs')
+        run_check('fanservice_snapshot_startup.test.cjs')
         run_check('fanservice_sync_smoke.cjs')
         run_check('fanservice_native_companion_smoke.cjs')
         run_check('fanservice_native_music_delivery.cjs')
