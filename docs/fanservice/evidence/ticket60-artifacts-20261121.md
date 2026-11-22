@@ -121,3 +121,17 @@ extracted executable matched the corresponding release binary SHA-256.
 Authenticode reported all four installers as unsigned. The production
 install, reinstall, and removal checks still need an isolated Windows
 account or runner.
+
+## Physical-device source reconciliation
+
+The earlier [iPhone 17 Pro record](iphone17pro-manual-20261109.json)
+documents physical Safari playback, rotation, same-file return, and
+hold-to-Finish. The phone's served asset identity was unrecorded.
+The workspace then used `2916c3e`, and 22 files under `static/` differ
+between that commit and this artifact's source.
+
+The [earlier Android upgrade record](ticket57-android-upgrade-164a5743-20261109.json)
+used an API 35 emulator and a debug APK from `164a5743`. Its APK hash
+differs from the debug APK above. A physical-device run with the current
+iPhone Web assets and a physical same-signer Android upgrade with
+retained data still need acceptance.
