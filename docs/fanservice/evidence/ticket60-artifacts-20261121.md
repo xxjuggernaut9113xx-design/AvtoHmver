@@ -104,11 +104,20 @@ Authenticode reported it as unsigned.
 
 The same source archive's `packaging/windows/build-desktop-installers.ps1`
 used the two release executables and the staged tools from
-`packaging/bundles/bundles.lock`. The Host current-user installer
-(`avtohmver-host-0.3.4-windows-current-user-setup.exe`, 146,555,216 bytes)
-had SHA-256
-`aefd057276ef884abe1b928dbf2c5c783cca0be1fc5f1465eb3c841f9fefce39`.
-It passed the 7-Zip archive integrity check, and the extracted executable
-matched the release Host SHA-256. Authenticode reported the installer as
-unsigned. The production install, reinstall, and removal checks still
-need an isolated Windows account or runner.
+`packaging/bundles/bundles.lock`. It completed successfully and produced
+four Windows 0.3.4 setup executables.
+
+- Host current-user (146,555,216 bytes) SHA-256
+  `aefd057276ef884abe1b928dbf2c5c783cca0be1fc5f1465eb3c841f9fefce39`
+- Host all-users (146,552,210 bytes) SHA-256
+  `0409c7934595a60129028af43dfa256d4626bcf5257f520accda6a8316294f6e`
+- Viewer current-user (49,095,222 bytes) SHA-256
+  `14587b9a6317ef580ea49d3682842f8e55e94798e478bb6ae20a87ec7dbecde0`
+- Viewer all-users (49,091,742 bytes) SHA-256
+  `2f0c841bd4bf4c3f7985e748a20af358a5da5322e5669e7129eb213ac80fa146`
+
+Each installer passed the 7-Zip archive integrity check, and the
+extracted executable matched the corresponding release binary SHA-256.
+Authenticode reported all four installers as unsigned. The production
+install, reinstall, and removal checks still need an isolated Windows
+account or runner.
