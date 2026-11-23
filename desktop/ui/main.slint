@@ -118,6 +118,7 @@ export component AvtoHmverNativeWindow inherits Window {
     in-out property <bool> video-active: false;
     in-out property <string> playing;
     in-out property <string> player-status: "Choose media to play";
+    property <string> displayed-player-status: player-paused && player-status == "Playing" ? "Paused" : player-status;
     in-out property <float> player-progress: 0;
     in-out property <float> player-duration: 0;
     in-out property <float> player-volume: 100;
@@ -906,7 +907,7 @@ export component AvtoHmverNativeWindow inherits Window {
             VerticalBox {
                 horizontal-stretch: 3;
                 MotionStatus { text: root.playing; text-color: root.theme-text; reduced-motion: root.reduced-motion || root.player-paused; vertical-stretch: 0; }
-                Text { text: root.player-status; wrap: word-wrap; color: root.theme-muted; }
+                Text { text: root.displayed-player-status; wrap: word-wrap; color: root.theme-muted; }
                 HorizontalBox {
                     Button { text: root.player-paused ? "Resume" : "Pause"; clicked => { root.player-control(root.player-paused ? "resume" : "pause", 0); } }
                     Button { text: "−10s"; clicked => { root.player-control("seek-relative", -10); } }
@@ -959,7 +960,7 @@ export component AvtoHmverNativeWindow inherits Window {
             Text { text: "Continuous native playback uses the current library order and never repeats the current item."; wrap: word-wrap; color: root.theme-muted; }
             Text { text: root.feed-status; wrap: word-wrap; color: root.theme-muted; }
             MotionStatus { text: root.playing; text-color: root.theme-text; reduced-motion: root.reduced-motion || root.player-paused; vertical-stretch: 0; }
-            Text { text: root.player-status; wrap: word-wrap; }
+            Text { text: root.displayed-player-status; wrap: word-wrap; }
             HorizontalBox { vertical-stretch: 0;
                 Button { text: "Start / restart feed"; enabled: root.can-playback; clicked => { root.feed-control("start"); } }
                 Button { text: "Next ready item"; enabled: root.can-playback; clicked => { root.feed-control("next"); } }

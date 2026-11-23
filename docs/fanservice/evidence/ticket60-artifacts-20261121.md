@@ -186,6 +186,16 @@ fixture-only preference was archived and removed from the active user
 profile. The fixture Server stopped. The Viewer and Server ran on the
 same computer, so a physical second-device check remains open.
 
+The shared desktop UI now displays `Paused` while otherwise-playing
+media is paused. A fresh development Viewer built with
+`cargo build --locked -p avtohmver-viewer --bin avtohmver-viewer`
+streamed the same clip. Pause displayed `Paused` and held the clock at
+9.041667 seconds. Resume displayed `Playing` and advanced the clock.
+The Feed kept its error message when paused on a deliberately broken
+preview. The development Viewer process was stopped after its window
+closed, and the fixture Server was stopped. The installer hashes above
+still identify the earlier build.
+
 ## Physical-device source reconciliation
 
 The earlier [iPhone 17 Pro record](iphone17pro-manual-20261109.json)
