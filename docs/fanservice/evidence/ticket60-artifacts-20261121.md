@@ -16,6 +16,15 @@ SHA-256 of the manifest, with lines in relative-path order formatted as
 `<sha256>  <relative path>` followed by LF, was
 `d61c4faf16f692a6ffe91343abbdec632432538e517c355d417d9e43249773e3`.
 
+On 2026-11-22, headless Edge used the packaged Server's own Web assets
+without intercepting resource requests or advancing the clock. The
+Server resolved five tagged entries from two synthetic videos in a
+disposable library. The browser decoded video and received HTTP 206
+for three of the five frozen media IDs during a normal Classic
+session. At 100 strokes and 150.28 seconds, holding Finish recorded
+exactly one session and one win and cleared the checkpoint. The
+browser and packaged Server exited after the check.
+
 ## Windows native mod lifecycle
 
 The actual runtime installer identified `v0051-hotfix-public-a8f46896`
@@ -176,3 +185,12 @@ control through the WebView. The run ended as a win at 101 strokes and
 in-progress checkpoint. The emulator and its dedicated ADB server exited.
 This was the installed debug APK on an emulator. Release signing,
 physical Android operation, and a version-to-version upgrade remain open.
+
+The retained 0.3.10 debug APK (versionCode 310, SHA-256
+`710c7139b38a6547dbd7226604396f18d86bcab14974b7d302cf57d7a7d349c9`)
+and the 0.3.11 debug APK above (versionCode 311) both verified with
+signer SHA-256
+`60b891b9af05e07549b69fd7f1f114774366a86e338555b869f68f6a3b40c7ac`.
+Dedicated API 35 emulator retries stalled during boot before either
+APK could be installed for the upgrade. The signer match establishes
+compatibility for the test but does not establish data retention.
