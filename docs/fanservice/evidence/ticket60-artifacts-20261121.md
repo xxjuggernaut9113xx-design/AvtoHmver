@@ -92,6 +92,17 @@ reset progress to `0 / 0 sec`. File → Quit exited with code 0 and the
 library lock reopened exclusively. This verifies the playback fix from
 the built binary. Installed Host acceptance and full sessions remain open.
 
+On 2026-11-22, the same release executable ran a 60-second Progressive
+session from its native GOON setup in the isolated library. The session
+started through the button in the regular UI and reached
+`Completed · cooldown · 01:00 active` automatically. The fixture
+initially had no interactive sessions. A read-only SQLite query after
+File → Quit returned exactly one `native-session-v1` row with
+`duration_s=60` and `ended_state=completed`. The process exited with
+code 0. This exercised the timed native runtime from the release
+binary with rating-matched media disabled. It was separate from the
+installed lifecycle check below.
+
 ## Windows Viewer build
 
 `cargo build --locked --release -p avtohmver-viewer --bin avtohmver-viewer`
