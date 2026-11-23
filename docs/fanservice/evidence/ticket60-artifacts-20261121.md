@@ -194,3 +194,11 @@ signer SHA-256
 Dedicated API 35 emulator retries stalled during boot before either
 APK could be installed for the upgrade. The signer match establishes
 compatibility for the test but does not establish data retention.
+
+A subsequent run with a cold clone of the other retained API 35 test
+emulator booted and installed the exact 0.3.10 baseline. The old HTTPS
+WebView opened its local library and saved a synthetic owned and enabled
+pack, settings, an imported file, an offline snapshot, and its durable
+pin. The candidate `adb install -r` exited unsuccessfully. The initial
+harness captured only the exit code, so the cause and post-upgrade data
+retention were unverified. The test closed its emulator and ADB server.
