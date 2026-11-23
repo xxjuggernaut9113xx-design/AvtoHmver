@@ -183,8 +183,8 @@ reached its 100-stroke objective. The driver held the enabled Finish
 control through the WebView. The run ended as a win at 101 strokes and
 176.85 seconds, recorded exactly one session and one win, and cleared the
 in-progress checkpoint. The emulator and its dedicated ADB server exited.
-This was the installed debug APK on an emulator. Release signing,
-physical Android operation, and a version-to-version upgrade remain open.
+This was the installed debug APK on an emulator. Release signing and
+physical Android operation remain open.
 
 The retained 0.3.10 debug APK (versionCode 310, SHA-256
 `710c7139b38a6547dbd7226604396f18d86bcab14974b7d302cf57d7a7d349c9`)
@@ -202,3 +202,29 @@ pack, settings, an imported file, an offline snapshot, and its durable
 pin. The candidate `adb install -r` exited unsuccessfully. The initial
 harness captured only the exit code, so the cause and post-upgrade data
 retention were unverified. The test closed its emulator and ADB server.
+
+### In-place debug upgrade with retained data
+
+On the next completed API 35 test, ADB pulled and verified the exact
+0.3.10 installed base APK before seeding the existing HTTPS WebView.
+The fixture created an owned and enabled local pack, saved settings,
+imported a neutral image, and stored an offline snapshot under the
+legacy key with a durable session pin. It also wrote a random marker
+to the application's private files directory.
+
+`adb install -r` returned `Success`. No uninstall or data clear ran
+after seeding. The installed base APK matched the 0.3.11 candidate
+checksum above. The package UID remained `10209` and the app-private
+marker survived. The displayed package `firstInstallTime` shifted by
+exactly five hours, from `2026-11-22 23:57:55` to `2026-11-23 04:57:55`.
+
+The upgraded app staged and restored Viewer+ data and opened the
+visible Library at `http://localhost` after migration from
+`https://localhost`. The check verified the same library profile pack,
+ownership, enablement, device binding, settings, and saved snapshot.
+The current snapshot and durable session pin resolved the same
+generation, and the imported and snapshot image bytes both matched
+their pre-upgrade SHA-256
+`0aad0fc500f42740ba1976ee01e9649164584e12e7ef672ac04bb03f013cc52c`.
+The emulator and its dedicated ADB server exited. The physical
+same-signer Android upgrade and release signing checks remain open.
