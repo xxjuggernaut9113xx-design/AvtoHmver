@@ -169,6 +169,23 @@ and `ended_state=completed`. Checksums of the fixture's local image
 and video were unchanged, the previous Host shortcut matched its
 backup, and the Host and its Server listener had exited.
 
+The exact current-user Viewer installer above installed its matching
+0.3.4 executable. The installed Viewer validated the packaged Server
+at this machine's own Tailnet address, opened the fixture Library, and
+played the 40.083-second neutral Server video with its installed
+`tools/libmpv-2.dll`. Decoded frames and the player clock advanced.
+Pause held the clock at 8.166667 seconds and the button changed to
+Resume, although the status text still read `Playing`. Resume advanced
+the clock, the +10-second control sought forward, and at the end the
+player reported `Stopped`.
+
+The Viewer returned to its Library and File → Quit exited with code 0.
+Uninstall removed the Viewer executable and registration while retaining
+its saved host entry with the verified Server instance identity. That
+fixture-only preference was archived and removed from the active user
+profile. The fixture Server stopped. The Viewer and Server ran on the
+same computer, so a physical second-device check remains open.
+
 ## Physical-device source reconciliation
 
 The earlier [iPhone 17 Pro record](iphone17pro-manual-20261109.json)
