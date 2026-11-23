@@ -99,7 +99,7 @@ isolated library. Playing `Distinct still.png` through the same library
 selection action displayed the magenta image, showed `Stopped`, and
 reset progress to `0 / 0 sec`. File → Quit exited with code 0 and the
 library lock reopened exclusively. This verifies the playback fix from
-the built binary. Installed Host acceptance and full sessions remain open.
+the built binary. The installed session is recorded below.
 
 On 2026-11-22, the same release executable ran a 60-second Progressive
 session from its native GOON setup in the isolated library. The session
@@ -149,8 +149,25 @@ Start Menu shortcut were verified byte for byte after restoring the
 shortcut. The temporary current-user registrations, startup entries,
 installed files, and test data directory were absent after cleanup.
 This run covered the current-user lifecycle with a synthetic sentinel.
-The all-users lifecycle, a version-to-version upgrade with real saved
-data, and installed full sessions remain open.
+The all-users lifecycle and version-to-version upgrade with real saved
+data remain open.
+
+On 2026-11-23, the exact current-user Host installer above registered
+version 0.3.4. The installed executable matched the release hash and
+opened the isolated test library from its installed directory. Through
+the normal native controls, a 60-second Progressive session displayed
+`Distinct still.png` with rating-matched media enabled and reached
+`Completed · cooldown · 01:00 active`. The UI reported that other
+requested ratings had no playable match in this fixture. This run
+observed a local image but did not observe in-session video playback.
+
+File → Quit exited with code 0, and the current-user uninstaller
+removed the fixture executable and registration. After uninstall,
+the isolated database retained the prior completed session and exactly
+one new `native-session-v1` row with `duration_s=60`, `item_count=10`,
+and `ended_state=completed`. Checksums of the fixture's local image
+and video were unchanged, the previous Host shortcut matched its
+backup, and the Host and its Server listener had exited.
 
 ## Physical-device source reconciliation
 
