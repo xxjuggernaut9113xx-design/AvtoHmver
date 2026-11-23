@@ -191,6 +191,73 @@ test('native video preparation rejects different libraries, stale profile and in
  const invalid = await videoFixture(t, async () => json({library_id: pack.library_id, media: badRoutes}));
  await assert.rejects(invalid.call('videoprepare', selection), /invalid native video stream/i);
 });
+
+async function issueVideoCommand(f) {
+ const request = f.request('videoprepare', {pack_id: pack.id, expected_revision: 1, decoder_handoff: true});
+ const plan = await f.host.handle(request);
+ const file = path.join(f.runtimeDir, '.fanservice-video-command.' + request.nonce);
+ const [message, nonce, generation, epoch, session, ...lines] = (await fs.readFile(file, 'utf8')).split('\n');
+ assert.deepEqual([message, nonce, generation, epoch, session],
+  ['FANSERVICE_VIDEO_1', request.nonce, String(request.generation), request.epoch, plan.session_id]);
+ assert.deepEqual(lines.map(line => decodeURIComponent(line.split('\t')[0])), installedVideos.map(item =>
+  path.join(f.gameRoot, 'CockHero', 'Extracted', 'fanservice-test-123', item.file)));
+ const urls = lines.map(line => line.split('\t')[1]);
+ for (const [index, url] of urls.entries()) {
+  assert.equal(new URL(url).hostname, '127.0.0.1');
+  assert.equal(new URL(url).pathname.split('/').at(-1), String(installedVideos[index].id));
+  assert.ok(!JSON.stringify(plan).includes(url), 'Do not send the relay capability to the browser.');
+ }
+ return {plan, urls};
+}
+
+test('decoder command streams only frozen, currently authorized video members', {timeout: 5000}, async t => {
+ const f = await videoFixture(t, async (url, {headers}) => {
+  if (String(url).includes('/resolve')) return json({library_id: pack.library_id, media: resolvedVideos});
+  assert.equal(new URL(url).pathname, '/api/media/112/stream');
+  assert.equal(headers.range, 'bytes=1-2');
+  return new Response('ab', {status: 206, headers: {'content-range': 'bytes 1-2/10'}});
+ });
+ t.after(() => f.host.closeVideoRelay());
+ const inactive = await issueVideoCommand(f);
+ assert.equal((await fetch(inactive.urls[0])).status, 410);
+ const {plan, urls} = await issueVideoCommand(f);
+ f.state.video_session = plan.session_id;
+ // Closing the panel renews its generation while the original profile remains selected.
+ f.state.generation++;
+ f.state.epoch = '123-2';
+ await f.pulse();
+ const video = await fetch(urls[0], {headers: {Range: 'bytes=1-2'}});
+ assert.equal(video.status, 206);
+ assert.equal(await video.text(), 'ab');
+ assert.equal((await fetch(urls[0].replace(/112$/, '113'))).status, 404);
+ f.state.native_catalog.packs[0].enabled = false;
+ await f.pulse();
+ assert.equal((await fetch(urls[0])).status, 410);
+ assert.equal((await fetch(urls[0])).status, 404);
+});
+
+test('changing native profiles cancels a pending decoder range before returning bytes', {timeout: 5000}, async t => {
+ const began = Promise.withResolvers();
+ const upstream = Promise.withResolvers();
+ const f = await videoFixture(t, async (url, {signal}) => {
+  if (String(url).includes('/resolve')) return json({library_id: pack.library_id, media: resolvedVideos});
+  began.resolve(signal);
+  return upstream.promise;
+ });
+ t.after(() => f.host.closeVideoRelay());
+ const {plan, urls} = await issueVideoCommand(f);
+ f.state.video_session = plan.session_id;
+ await f.pulse();
+ const pending = fetch(urls[1], {headers: {Range: 'bytes=0-'}});
+ const signal = await began.promise;
+ f.state.save_address = '999';
+ await f.pulse();
+ upstream.resolve(new Response('late bytes', {status: 206, headers: {'content-range': 'bytes 0-9/10'}}));
+ assert.equal((await pending).status, 410);
+ assert.equal(signal.aborted, true);
+ assert.equal((await fetch(urls[1])).status, 404);
+});
+
 test('native soundtrack accepts accents and rejects unsupported recording-bound maps before commands',async t=>{
  let manifest=structuredClone(music);manifest.beatmap.beats[0].type='accent';const f=await fixture(t,async()=>json(manifest));
  const prepared=await f.call('musicprepare',{track_id:1});const lines=(await fs.readFile(path.join(f.runtimeDir,'.fanservice-music-command.'+prepared.command_nonce),'utf8')).split('\n');

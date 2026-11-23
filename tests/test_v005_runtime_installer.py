@@ -77,6 +77,8 @@ class RuntimeTests(unittest.TestCase):
         helper = self.component / runtime.CEF_READY_FILE
         helper.unlink()
         del record['files'][runtime.CEF_READY_FILE]
+        (self.component / 'Native/video-relay.mjs').unlink()
+        del record['files']['Native/video-relay.mjs']
         (self.component / runtime.MANIFEST).write_text(json.dumps(record))
         self.assertEqual(set(record['files']), runtime.LEGACY_OWNED)
         upgraded = self.install(apply=True)
@@ -85,6 +87,17 @@ class RuntimeTests(unittest.TestCase):
         self.assertTrue(runtime.remove(self.game, self.archive, apply=True)['removed'])
         for path, content in self.preserved.items():
             self.assertEqual(path.read_bytes(), content)
+
+    def test_upgrade_pre_relay_cef_runtime_adds_relay(self):
+        record = self.install(apply=True)
+        relay = self.component / 'Native/video-relay.mjs'
+        relay.unlink()
+        del record['files']['Native/video-relay.mjs']
+        (self.component / runtime.MANIFEST).write_text(json.dumps(record))
+        self.assertEqual(set(record['files']), runtime.PRE_RELAY_CEF_OWNED)
+        upgraded = self.install(apply=True)
+        self.assertEqual(set(upgraded['files']), runtime.OWNED)
+        self.assertTrue(relay.is_file())
 
     def test_install_update_remove_preserves_loader_settings_saves_other_mods(self):
         self.assertTrue(self.install(apply=True)['applied'])
@@ -210,6 +223,7 @@ class RuntimeTests(unittest.TestCase):
         state = {'.fanservice-companion.state': b'heartbeat bytes',
                  '.fanservice-music-sessions.json': b'{"old-session":"retained"}',
                  '.fanservice-companion.response.123-456': b'reply bytes',
+                 '.fanservice-video-command.123-456': b'video command bytes',
                  '.fanservice-companion.request.tmp': b'interrupted request'}
         for name, content in state.items():
             (self.component / name).write_bytes(content)

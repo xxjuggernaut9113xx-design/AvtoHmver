@@ -146,3 +146,25 @@ the unobserved reflected menu or media callbacks. The import provides
 an exact-build boundary to evaluate for the prepared filename map.
 A production consumer, its authorization lifetime through gameplay,
 and stale-request cancellation still need implementation and acceptance.
+
+## Authorized decoder transport
+
+The v0.05.1 companion can now prepare a nonce-scoped decoder command
+with the exact extracted video paths and session-specific loopback URLs.
+The relay accepts byte ranges only for the frozen Server IDs. It checks
+the game profile, active session, configured origin, and owned and
+enabled receipt before forwarding or releasing bytes. It aborts active
+requests if that authorization changes. The v0.05 installer includes
+the relay and accepts ownership manifests from both previous layouts.
+
+An isolated test used the exact shipped `avformat-61.dll` and packaged
+Server hashes recorded above. The decoder opened a neutral MP4 through
+the companion relay, read a packet, sought to eight seconds, and read
+another packet. The Server received two `bytes=0-` requests for media
+111 and returned HTTP 206 for both. Removing the fixture's native
+session marker prevented a later open and forwarded no additional
+Server request. The companion, relay, and Server exited.
+
+The fixture supplied the game heartbeat and invoked the shipped
+decoder directly. An installed game consumer, the real gameplay
+session lifecycle, and player-visible buffering still need acceptance.

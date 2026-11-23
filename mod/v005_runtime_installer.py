@@ -7,7 +7,7 @@ when protocol data exists; reinstall accepts that manifest. External profile/cac
 storage is never inspected or removed. Unknown files still block changes.
 
 Retained data: companion state (4 MiB), request (64 KiB), shutdown (128 bytes),
-music-session registry (64 KiB), nonce-scoped responses/music commands (4 MiB),
+music-session registry (64 KiB), nonce-scoped responses/music/video commands (4 MiB),
 their interrupted .tmp files, and GUID-scoped .fanservice-stale-helper archives.
 Limits: 256 retained entries and 64 MiB total. No retained bytes are rewritten.
 Run Stop-FanserviceNative.cmd before applying; Start-FanserviceNative.ps1 -Stop
@@ -37,13 +37,14 @@ MANIFEST = '.fanservice-v005-runtime.json'
 RUNTIME_FILES = ('Scripts/main.lua', 'Scripts/menu_guard.lua', 'Scripts/native-controls.js',
                  'Start-FanserviceNative.ps1', 'Start-FanserviceNative.cmd', 'Stop-FanserviceNative.cmd')
 SHARED_FILES = ('Scripts/bridge.js', 'Scripts/companion.lua')
-NATIVE_FILES = ('host.mjs', 'companion-store.mjs', 'game-identity.mjs', 'music-delivery.mjs', 'music-pack.mjs')
+NATIVE_FILES = ('host.mjs', 'companion-store.mjs', 'game-identity.mjs', 'music-delivery.mjs', 'music-pack.mjs', 'video-relay.mjs')
 LOADER_FILES = ('dwmapi.dll', 'ue4ss/UE4SS.dll', 'ue4ss/LICENSE')
 CEF_READY_FILE = 'Native/fanservice-cef-ready.dll'
 CEF_READY_SHA256 = '278ba5379ecc43c41fe3142d629a0ade0e1f447d5f2a102bf4f9f89fa7a04c86'
-LEGACY_OWNED = frozenset((*RUNTIME_FILES, *SHARED_FILES, *('Native/' + n for n in NATIVE_FILES),
+LEGACY_OWNED = frozenset((*RUNTIME_FILES, *SHARED_FILES, *('Native/' + n for n in NATIVE_FILES if n != 'video-relay.mjs'),
                    'server-origin.txt', 'build-id.txt', 'enabled.txt'))
-OWNED = LEGACY_OWNED | {CEF_READY_FILE}
+PRE_RELAY_CEF_OWNED = LEGACY_OWNED | {CEF_READY_FILE}
+OWNED = PRE_RELAY_CEF_OWNED | {'Native/video-relay.mjs'}
 
 
 def _hash(data):
@@ -113,7 +114,7 @@ def _protocol_limit(name):
         name = name[:-4]
     if name in PROTOCOL_LIMITS:
         return PROTOCOL_LIMITS[name]
-    if re.fullmatch(r'\.fanservice-(?:companion\.response\.|music-command\.)(?=[0-9-]*[0-9])[0-9-]{1,160}', name):
+    if re.fullmatch(r'\.fanservice-(?:companion\.response\.|music-command\.|video-command\.)(?=[0-9-]*[0-9])[0-9-]{1,160}', name):
         return 4 * 1024 * 1024
     return None
 
@@ -171,7 +172,7 @@ def _record(component):
     files = record.get('files') if isinstance(record, dict) else None
     if (not isinstance(record, dict) or record.get('version') != 1 or record.get('build_id') != packs.TARGET
             or record.get('component') != COMPONENT or not isinstance(files, dict)
-            or (set(files) not in (OWNED, LEGACY_OWNED) if record.get('status', 'installed') == 'installed' else
+            or (set(files) not in (OWNED, PRE_RELAY_CEF_OWNED, LEGACY_OWNED) if record.get('status', 'installed') == 'installed' else
                 not (record.get('status') == 'disabled' and files == {})) or any(not isinstance(value, str) or not re.fullmatch('[0-9a-f]{64}', value)
                                          for value in files.values())):
         raise ValueError('Invalid runtime ownership manifest.')

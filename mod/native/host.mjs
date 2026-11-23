@@ -61,6 +61,9 @@ function heartbeat(value,now,buildId){
  return value;
 }
 function identity(state){return JSON.stringify([state.build_id,state.slot,state.user_index,state.save_address,state.store_address,state.generation,state.epoch]);}
+function videoProfile(state) {
+ return JSON.stringify([state.build_id, state.slot, state.user_index, state.save_address, state.store_address]);
+}
 function parseRequest(packet){
  if(Buffer.byteLength(packet)>LIMIT)throw Error('Native companion request is oversized.');
  const match=/^FANSERVICE_COMPANION_1\n([0-9-]{1,160})\n([0-9]+)\n([0-9-]{1,160})\n([a-z]+)\n([\s\S]*)$/.exec(packet);if(!match||!token(match[1])||!token(match[3])||!integer(Number(match[2])))throw Error('Invalid native companion request packet.');
@@ -164,10 +167,12 @@ export class NativeCompanionHost {
  }
  async prepareVideo(request, context, store, assertCurrent) {
   const payload = request.payload;
-  if (Object.keys(payload).some(key => !['pack_id', 'expected_revision'].includes(key))) {
+  if (Object.keys(payload).some(key => !['pack_id', 'expected_revision', 'decoder_handoff'].includes(key)) ||
+      (payload.decoder_handoff !== undefined && payload.decoder_handoff !== true)) {
    throw Error('Select an installed live pack and a companion revision.');
   }
-  const [archive, archiveHash, source] = JSON.parse(await assertCurrent());
+  const authorization = await assertCurrent();
+  const [archive, archiveHash, source] = JSON.parse(authorization);
   const current = await store.read();
   const pack = current.packs.find(item => item.id === payload.pack_id);
   if (!pack || pack.library_id !== source.library_id) {
@@ -203,10 +208,74 @@ export class NativeCompanionHost {
    throw Error('Companion profile changed during video preparation.');
   }
   await assertCurrent();
-  return Object.freeze({protocol: 1, session_id: `native-video-${request.nonce}`, pack_id: pack.id,
+  const plan = Object.freeze({protocol: 1, session_id: `native-video-${request.nonce}`, pack_id: pack.id,
    archive, archive_sha256: archiveHash, library_id: source.library_id,
    profile_id: store.binding.profile_id, origin: context.origin, generation: context.state.generation,
    epoch: context.state.epoch, revision: current.revision, media: Object.freeze(media)});
+  if (payload.decoder_handoff) await this.publishVideoCommand(request, context, plan, authorization, assertCurrent);
+  return plan;
+ }
+ async publishVideoCommand(request, context, plan, authorization, assertCurrent) {
+  if (!token(request.nonce)) throw Error('Invalid native video command identity.');
+  // The v004 runtime ships the shared host without a video relay.
+  this.videoRelay ||= import('./video-relay.mjs').then(async ({NativeVideoRelay}) => {
+   const relay = new NativeVideoRelay({fetch: this.fetch});
+   await relay.listen();
+   return relay;
+  }).catch(error => { this.videoRelay = undefined; throw error; });
+  const relay = await this.videoRelay;
+  await assertCurrent();
+  const owner = videoProfile(context.state);
+  const lease = relay.add({
+   origin: plan.origin,
+   ids: plan.media.map(item => item.id),
+   assertCurrent: async () => {
+    if (this.videoLease?.id !== plan.session_id || this.stopSignal?.aborted) {
+     throw Error('The native video session has ended.');
+    }
+    // Lua replaces its heartbeat with a rename. Allow for its brief absence.
+    const current = await this.context().catch(async error => {
+     if (error.code !== 'ENOENT') throw error;
+     await delay(15);
+     return this.context();
+    });
+    if (current.state.video_session !== plan.session_id || videoProfile(current.state) !== owner ||
+        current.origin !== plan.origin ||
+        await this.authorize(current, plan.pack_id, {enabled: true, live: true}) !== authorization) {
+     throw Error('The native video session or pack authorization has changed.');
+    }
+   },
+  });
+  try {
+   const extracted = path.join(this.gameRoot, 'CockHero', 'Extracted', plan.archive.slice(0, -7));
+   const lines = ['FANSERVICE_VIDEO_1', request.nonce, plan.generation, plan.epoch, plan.session_id];
+   for (const item of plan.media) {
+    const filename = path.join(extracted, item.file);
+    lines.push(encodeURIComponent(filename) + '\t' + lease.urls.get(item.id));
+   }
+   const packet = lines.join('\n');
+   if (Buffer.byteLength(packet) > REPLY_LIMIT) throw Error('Native video command exceeds 4 MiB.');
+   // Publish the active lease before the command can be read by the game.
+   const previous = this.videoLease;
+   this.videoLease = {id: plan.session_id, revoke: lease.revoke};
+   try {
+    await atomicFile(this.runtimeDir, '.fanservice-video-command.' + request.nonce, packet);
+   } catch (error) {
+    this.videoLease = previous;
+    throw error;
+   }
+   previous?.revoke();
+  } catch (error) {
+   lease.revoke();
+   throw error;
+  }
+ }
+ async closeVideoRelay() {
+  this.videoLease?.revoke();
+  this.videoLease = undefined;
+  const relay = this.videoRelay;
+  this.videoRelay = undefined;
+  if (relay) await (await relay).close();
  }
  async synchronize(request,context,store){
   const payload=request.payload,current=await store.read(),connection=await this.connection(store),connectionTag=digest(JSON.stringify(connection));if(connection.origin!==context.origin)throw Error('Sync connection belongs to another Server; explicitly configure it for this Server.');
@@ -255,7 +324,16 @@ export class NativeCompanionHost {
   const shutdown=setInterval(async()=>{if(checking||stop.signal.aborted)return;checking=true;try{const file=path.join(this.runtimeDir,'.fanservice-companion.shutdown'),value=await readRegular(file,128);if(value==='FANSERVICE_COMPANION_STOP_1\n'+owner){stop.abort();await fs.unlink(file);}}catch(error){if(error.code!=='ENOENT'&&error.code!=='EACCES')process.stderr.write('Native companion shutdown request was retained.\n');}finally{checking=false;}},250);
   try{await handle.writeFile(owner);await handle.sync();if(initialize)await this.initialize();if(this.stopSignal.aborted)return;await atomicFile(this.runtimeDir,'.fanservice-companion.ready',owner);while(!this.stopSignal.aborted){try{if(this.lastReap!==this.now()){this.lastReap=this.now();await this.reapStopped();}await this.pollOnce();}catch(error){if(error.code!=='ENOENT'&&(this.lastError!==error.message||this.now()-(this.lastErrorAt||0)>=60)){this.lastError=error.message;this.lastErrorAt=this.now();process.stderr.write('Native companion: '+error.message+'\n');}}await delay(50,undefined,{signal:this.stopSignal}).catch(error=>{if(error.name!=='AbortError')throw error;});}}
   catch(error){if(!this.stopSignal.aborted)throw error;}
-  finally{clearInterval(shutdown);try{const ready=path.join(this.runtimeDir,'.fanservice-companion.ready');if(await readRegular(ready,32)===owner)await fs.unlink(ready);}catch(error){if(error.code!=='ENOENT')throw error;}await handle.close();try{if(await readRegular(lock,32)===owner)await fs.unlink(lock);}catch(error){if(error.code!=='ENOENT')throw error;}}
+  finally {
+   clearInterval(shutdown);
+   try {
+    await this.closeVideoRelay();
+   } finally {
+    try{const ready=path.join(this.runtimeDir,'.fanservice-companion.ready');if(await readRegular(ready,32)===owner)await fs.unlink(ready);}catch(error){if(error.code!=='ENOENT')throw error;}
+    await handle.close();
+    try{if(await readRegular(lock,32)===owner)await fs.unlink(lock);}catch(error){if(error.code!=='ENOENT')throw error;}
+   }
+  }
  }
 }
 
