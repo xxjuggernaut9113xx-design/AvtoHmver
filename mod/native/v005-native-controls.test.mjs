@@ -47,6 +47,15 @@ test('open original Playlist delegates to the native menu route',async()=>{
  assert.deepEqual(f.calls,[{action:'openplaylist',payload:{}}]);
  assert.match(f.message(),/Original Playlist opened/);
 });
+test('only a supported native decoder exposes one-session video preparation',async()=>{
+ const standard=setup();await standard.button('Refresh saved game profile').onclick();
+ assert.equal(descendants(standard.root).some(element=>element.textContent==='Use Server videos next session'),false);
+ const f=setup();f.sandbox.__fanserviceNativeVideo=true;
+ await f.button('Refresh saved game profile').onclick();
+ await f.button('Use Server videos next session').onclick();
+ assert.deepEqual(f.calls.at(-1),{action:'videoprepare',payload:{pack_id:'custom:neutral',expected_revision:7,decoder_handoff:true}});
+ assert.match(f.message(),/start a session from the original menu/);
+});
 test('invalid soundtrack IDs fail before any game or worker request',async()=>{
  for(const value of ['','0','-1','1.5','1e3','NaN','9007199254740992']){
   const f=setup();f.input('Server soundtrack ID').value=value;await f.button('Deliver soundtrack to Playlist').onclick();

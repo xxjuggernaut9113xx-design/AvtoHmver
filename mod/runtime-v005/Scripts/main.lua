@@ -134,7 +134,15 @@ local function placeEntry(inPanel)
     entry:LoadURL(entryURL, '', false)
 end
 local profileChanged = false
-local broker = Companion.new({directory=directory, quote=quote})
+local video, videoKey, videoSequence, leftMenu, lastVideoState = nil, nil, 0, false, nil
+local function stopVideo()
+    videoKey, leftMenu, lastVideoState = nil, false, nil
+    if video then video:clear() end
+end
+local broker = Companion.new({directory=directory, quote=quote, prepareVideo=function(command, nonce, revision, commandEpoch)
+    assert(video and signature, 'Native video decoder is unavailable.')
+    return video:prepare(command, nonce, revision, commandEpoch, signature)
+end})
 
 local function renew()
     generation = generation + 1
@@ -280,7 +288,8 @@ local function pollPanel(store)
         return
     end
     if url:sub(1, #page) ~= page then closePanel('Panel left its configured Server.'); return end
-    browser:ExecuteJavascript('globalThis.__fanserviceNativeEpoch=' .. quote(epoch) .. ';' .. javascript)
+    browser:ExecuteJavascript('globalThis.__fanserviceNativeEpoch=' .. quote(epoch)
+        .. ';globalThis.__fanserviceNativeVideo=' .. tostring(video ~= nil) .. ';' .. javascript)
     local title = text(browser:GetTitle())
     if #title > 65536 then return end
     local requestEpoch, id, action, encoded = title:match('^FANSERVICE_RPC:([%d%-]+):(%d+):([a-z]+):(.*)$')
@@ -299,6 +308,9 @@ local function pollPanel(store)
         elseif action == 'openplaylist' then
             assert(Companion.decode(encoded) == '{}', 'Invalid original Playlist request.')
             openOriginalPlaylist(reply)
+        elseif action == 'videoprepare' then
+            assert(video, 'Native video decoder is unavailable.')
+            broker:request(action, encoded, reply, true)
         else broker:request(action, encoded, reply) end
     end)
     if not ok then reply('{"ok":false,"error":' .. quote(tostring(problem)) .. '}') end
@@ -307,6 +319,7 @@ LoopInGameThreadWithDelay(500, function()
     local ok, problem = pcall(function()
         local store, profile, identity = context()
         if signature ~= identity or profileChanged then
+            stopVideo()
             detach('Original profile changed. Pending work was discarded.')
             signature = identity
             failedMenu = nil
@@ -315,6 +328,10 @@ LoopInGameThreadWithDelay(500, function()
         pollOriginalPlaylist()
         local menu = FindFirstOf('MainMenu_C')
         local allowed, reason = Guard.evaluate(menu)
+        if videoKey then
+            if not allowed then leftMenu = true
+            elseif leftMenu then stopVideo() end
+        end
         if reason ~= lastGate then log('Menu gate: ' .. tostring(reason)); lastGate = reason end
         -- The original Start Game handler can hide the main menu before the
         -- customization widget finishes entering the viewport.
@@ -326,17 +343,76 @@ LoopInGameThreadWithDelay(500, function()
             failedMenu = nil
         end
         if entry then pollEntry(); pollPanel(store) end
-        broker:update(profile, catalog(store), generation, epoch)
+        local activeVideo = video and video:update(identity, videoKey)
+        broker:update(profile, catalog(store), generation, epoch, activeVideo)
+        if activeVideo then
+            local state = video:status()
+            if state ~= lastVideoState then log('Native video decoder: ' .. tostring(state)); lastVideoState = state end
+        end
         lastFailure = nil
     end)
     if not ok and tostring(problem) ~= lastFailure then
         lastFailure = tostring(problem)
         if valid(owner) then failedMenu = owner:GetAddress() end
+        pcall(stopVideo)
         pcall(detach, 'Native context is unavailable.')
         log('Adapter stopped its UI: ' .. lastFailure)
     end
 end)
 for _, event in ipairs({'Init', 'ReloadSave'}) do
-    RegisterHook('/Script/CockHero.CHPackStoreController:' .. event, function() profileChanged = true end)
+    RegisterHook('/Script/CockHero.CHPackStoreController:' .. event, function()
+        profileChanged = true
+        stopVideo()
+    end)
 end
+
+local function setupVideo()
+    local load = package.loadlib(directory .. '/Native/fanservice-video-decoder.dll', 'luaopen_fanservice_video_decoder')
+    if not load then return end
+    FanserviceVideoArm, FanserviceVideoClear, FanserviceVideoStatus = nil, nil, nil
+    local reason = load()
+    assert(type(FanserviceVideoArm) == 'function' and type(FanserviceVideoClear) == 'function'
+        and type(FanserviceVideoStatus) == 'function', tostring(reason or 'Decoder module failed to register.'))
+    local session = dofile(directory .. '/Scripts/video_session.lua').new({
+        arm=FanserviceVideoArm, clear=FanserviceVideoClear, status=FanserviceVideoStatus, decode=Companion.decode, log=log,
+    })
+    local function currentProgression(parameter)
+        local instance = FindFirstOf('BP_CHGameInstance_C')
+        local manager = valid(instance) and instance.ProgressionManager
+        local source = parameter:get()
+        return valid(manager) and valid(source) and manager:GetAddress() == source:GetAddress()
+    end
+    local function onStart(parameter)
+        if video ~= session then return end
+        local ok, problem = pcall(function()
+            if not currentProgression(parameter) then return end
+            local store, profile, identity = context()
+            if profileChanged or signature ~= identity then stopVideo(); return end
+            videoSequence = videoSequence + 1
+            local key = tostring(videoSequence)
+            local candidate = video:update(identity, key)
+            if not candidate then stopVideo(); return end
+            -- The companion must see the session before any decoder worker can open a URL.
+            broker:update(profile, catalog(store), generation, epoch, candidate)
+            if video:activate() then videoKey = key end
+        end)
+        if not ok then stopVideo(); log('Native video session could not start: ' .. tostring(problem)) end
+    end
+    local function onEnd(parameter)
+        if video ~= session or not videoKey then return end
+        local ok, problem = pcall(function()
+            if not currentProgression(parameter) then return end
+            stopVideo()
+            local store, profile = context()
+            broker:update(profile, catalog(store), generation, epoch)
+        end)
+        if not ok then stopVideo(); log('Native video session could not publish its end: ' .. tostring(problem)) end
+    end
+    RegisterHook('/Script/CockHero.ProgressionManager:StartNewSession', onStart)
+    RegisterHook('/Script/CockHero.ProgressionManager:EndSession', onEnd)
+    video = session
+    log('Native video decoder and progression session hooks ready.')
+end
+local videoSetup, videoProblem = pcall(setupVideo)
+if not videoSetup then log('Native video setup unavailable: ' .. tostring(videoProblem)) end
 log('Experimental v0.05 independent-menu adapter loaded. Native Unlocks remains authoritative.')

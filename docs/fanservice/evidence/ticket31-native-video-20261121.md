@@ -168,3 +168,30 @@ Server request. The companion, relay, and Server exited.
 The fixture supplied the game heartbeat and invoked the shipped
 decoder directly. An installed game consumer, the real gameplay
 session lifecycle, and player-visible buffering still need acceptance.
+
+## Installed decoder and session hooks
+
+The Windows decoder helper and standalone contracts built with the
+pinned v0.05.1 loader and Visual Studio Build Tools. After verifying
+the executable, loader, and shipped avformat identities, the helper
+checks the exact game import and accepts only prepared paths beneath
+that install's extracted Fanservice packs. The contracts covered
+mixed slash and case spellings of one approved path, passthrough for
+other files, and interruption of an in-flight open after session clear.
+
+The v0.05 installer upgraded the isolated original game fixture and
+installed decoder SHA-256
+`13742329e2dc72a29135293e3039279da8f2ff7170d225b41fd1a328f73c38fe`.
+The loader, pack receipt ledger, and the three fixture saves remained
+byte-identical. On launch, the current UE4SS log recorded
+`Native video decoder and progression session hooks ready.` The game
+fixture exited after this startup check.
+
+The native control prepares video for the next ordinary session.
+The runtime publishes the companion session marker before arming the
+decoder on the original progression start callback. It clears the
+route at session end or profile invalidation. Mocked Lua tests exercised
+that ordering and ignored callbacks from a foreign progression object.
+The startup observation verifies registration. It leaves callback
+delivery, visible ordinary gameplay playback, and player-visible
+buffering to be verified in a live session.

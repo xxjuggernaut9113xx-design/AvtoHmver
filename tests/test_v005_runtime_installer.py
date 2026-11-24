@@ -79,6 +79,8 @@ class RuntimeTests(unittest.TestCase):
         del record['files'][runtime.CEF_READY_FILE]
         (self.component / 'Native/video-relay.mjs').unlink()
         del record['files']['Native/video-relay.mjs']
+        (self.component / runtime.VIDEO_SCRIPT).unlink()
+        del record['files'][runtime.VIDEO_SCRIPT]
         (self.component / runtime.MANIFEST).write_text(json.dumps(record))
         self.assertEqual(set(record['files']), runtime.LEGACY_OWNED)
         upgraded = self.install(apply=True)
@@ -93,11 +95,27 @@ class RuntimeTests(unittest.TestCase):
         relay = self.component / 'Native/video-relay.mjs'
         relay.unlink()
         del record['files']['Native/video-relay.mjs']
+        (self.component / runtime.VIDEO_SCRIPT).unlink()
+        del record['files'][runtime.VIDEO_SCRIPT]
         (self.component / runtime.MANIFEST).write_text(json.dumps(record))
         self.assertEqual(set(record['files']), runtime.PRE_RELAY_CEF_OWNED)
         upgraded = self.install(apply=True)
         self.assertEqual(set(upgraded['files']), runtime.OWNED)
         self.assertTrue(relay.is_file())
+
+    def test_optional_decoder_is_pinned_preserved_on_update_and_removed_with_runtime(self):
+        decoder = self.root / 'decoder.dll'
+        decoder.write_bytes(b'fixture video decoder')
+        with self.assertRaisesRegex(ValueError, 'Video decoder helper SHA-256'):
+            self.install(apply=True, video_decoder_dll=decoder)
+        self.assertFalse(self.component.exists())
+        with patch.object(runtime, 'VIDEO_DECODER_SHA256', runtime.packs.digest(decoder)):
+            installed = self.install(apply=True, video_decoder_dll=decoder)
+            self.assertIn(runtime.VIDEO_DECODER_FILE, installed['files'])
+            updated = self.install(apply=True)
+            self.assertEqual(updated['files'], installed['files'])
+            self.assertTrue(runtime.remove(self.game, self.archive, apply=True)['removed'])
+        self.assertFalse((self.component / runtime.VIDEO_DECODER_FILE).exists())
 
     def test_install_update_remove_preserves_loader_settings_saves_other_mods(self):
         self.assertTrue(self.install(apply=True)['applied'])

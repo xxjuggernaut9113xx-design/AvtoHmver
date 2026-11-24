@@ -23,6 +23,13 @@ lab paths; adjust those arguments for another installation.
 python mod/v005_runtime_installer.py install --game-root E:/fanservice-mod-lab/game --loader-archive E:/fanservice-mod-lab/tools/UE4SS_v3.0.1-1181-g83330635.zip --cef-ready-dll E:/avtohmver-build/cef-ticket27/fanservice-cef-ready.dll --server-origin http://127.0.0.1:42169
 ```
 
+To opt in to the exact-build Server video handoff, add
+`--video-decoder-dll` with the pinned helper from the
+[decoder build instructions](native/video-decoder/README.md). In Fanservice,
+select **Use Server videos next session** for an owned and enabled live
+pack, then start a session from the original game menu. The runtime
+installer retains an already installed pinned helper during updates.
+
 That command only reviews the target and file hashes. Add `--apply` to install.
 Remote Server origins require HTTPS; plain HTTP is accepted only on loopback.
 An existing unowned or modified component is preserved by refusing the change.

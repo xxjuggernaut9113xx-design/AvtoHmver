@@ -44,7 +44,12 @@ CEF_READY_SHA256 = '278ba5379ecc43c41fe3142d629a0ade0e1f447d5f2a102bf4f9f89fa7a0
 LEGACY_OWNED = frozenset((*RUNTIME_FILES, *SHARED_FILES, *('Native/' + n for n in NATIVE_FILES if n != 'video-relay.mjs'),
                    'server-origin.txt', 'build-id.txt', 'enabled.txt'))
 PRE_RELAY_CEF_OWNED = LEGACY_OWNED | {CEF_READY_FILE}
-OWNED = PRE_RELAY_CEF_OWNED | {'Native/video-relay.mjs'}
+PRE_DECODER_OWNED = PRE_RELAY_CEF_OWNED | {'Native/video-relay.mjs'}
+VIDEO_SCRIPT = 'Scripts/video_session.lua'
+VIDEO_DECODER_FILE = 'Native/fanservice-video-decoder.dll'
+VIDEO_DECODER_SHA256 = '13742329e2dc72a29135293e3039279da8f2ff7170d225b41fd1a328f73c38fe'
+OWNED = PRE_DECODER_OWNED | {VIDEO_SCRIPT}
+SUPPORTED_OWNED = (OWNED | {VIDEO_DECODER_FILE}, OWNED, PRE_DECODER_OWNED, PRE_RELAY_CEF_OWNED, LEGACY_OWNED)
 
 
 def _hash(data):
@@ -91,7 +96,7 @@ def _loader(binary, archive_path, registry):
 
 
 def _safe(component, name):
-    if name not in OWNED and name != MANIFEST:
+    if name not in OWNED and name not in (MANIFEST, VIDEO_DECODER_FILE):
         raise ValueError('Manifest contains an unowned runtime path.')
     target = component / name
     _unlinked(target)
@@ -172,7 +177,7 @@ def _record(component):
     files = record.get('files') if isinstance(record, dict) else None
     if (not isinstance(record, dict) or record.get('version') != 1 or record.get('build_id') != packs.TARGET
             or record.get('component') != COMPONENT or not isinstance(files, dict)
-            or (set(files) not in (OWNED, PRE_RELAY_CEF_OWNED, LEGACY_OWNED) if record.get('status', 'installed') == 'installed' else
+            or (set(files) not in SUPPORTED_OWNED if record.get('status', 'installed') == 'installed' else
                 not (record.get('status') == 'disabled' and files == {})) or any(not isinstance(value, str) or not re.fullmatch('[0-9a-f]{64}', value)
                                          for value in files.values())):
         raise ValueError('Invalid runtime ownership manifest.')
@@ -189,9 +194,9 @@ def _record(component):
     return record
 
 
-def _payload(origin, cef_ready_dll):
+def _payload(origin, cef_ready_dll, video_decoder_dll=None):
     result = {}
-    for source, names, prefix in ((SOURCE, RUNTIME_FILES, ''), (SHARED, SHARED_FILES, ''),
+    for source, names, prefix in ((SOURCE, (*RUNTIME_FILES, VIDEO_SCRIPT), ''), (SHARED, SHARED_FILES, ''),
                                   (NATIVE_SOURCE, NATIVE_FILES, 'Native/')):
         for name in names:
             path = source / name
@@ -209,6 +214,15 @@ def _payload(origin, cef_ready_dll):
     if _hash(helper_bytes) != CEF_READY_SHA256:
         raise ValueError('CEF readiness helper SHA-256 does not match the pinned build.')
     result[CEF_READY_FILE] = helper_bytes
+    if video_decoder_dll is not None:
+        decoder = Path(video_decoder_dll).absolute()
+        _unlinked(decoder)
+        if not decoder.is_file() or not 0 < decoder.stat().st_size <= 1024 * 1024:
+            raise ValueError('Video decoder helper is missing or exceeds its size limit.')
+        decoder_bytes = decoder.read_bytes()
+        if _hash(decoder_bytes) != VIDEO_DECODER_SHA256:
+            raise ValueError('Video decoder helper SHA-256 does not match the pinned build.')
+        result[VIDEO_DECODER_FILE] = decoder_bytes
     result['server-origin.txt'] = (validate_origin(origin) + '\n').encode()
     result['build-id.txt'] = (packs.TARGET + '\n').encode()
     result['enabled.txt'] = b''
@@ -275,11 +289,13 @@ def _lock(component):
         lock.unlink()
 
 
-def install(game_root, loader_archive, *, origin, cef_ready_dll=None, apply=False):
+def install(game_root, loader_archive, *, origin, cef_ready_dll=None, video_decoder_dll=None, apply=False):
     root, binary, component, registry = _directory(game_root)
     _loader(binary, loader_archive, registry)
-    _record(component)
-    payload = _payload(origin, cef_ready_dll)
+    previous = _record(component)
+    if video_decoder_dll is None and previous and VIDEO_DECODER_FILE in previous['files']:
+        video_decoder_dll = _safe(component, VIDEO_DECODER_FILE)
+    payload = _payload(origin, cef_ready_dll, video_decoder_dll)
     record = dict(version=1, component=COMPONENT, build_id=packs.TARGET, status='installed', full_mod_supported=False,
                   files={name: _hash(data) for name, data in payload.items()})
     if not apply:
@@ -290,7 +306,8 @@ def install(game_root, loader_archive, *, origin, cef_ready_dll=None, apply=Fals
         _require_helper_stopped(component)
         _loader(binary, loader_archive, registry)
         packs._require_closed(root / 'CockHero/packs')
-        _record(component)
+        if _record(component) != previous:
+            raise ValueError('Runtime ownership changed before installation.')
         changes = {**payload, MANIFEST: (json.dumps(record, indent=2) + '\n').encode()}
         _transaction(component, changes)
     return dict(applied=True, retained_files=_retained(component), **record)
@@ -331,13 +348,15 @@ def main():
     parser.add_argument('--loader-archive', type=Path, required=True)
     parser.add_argument('--server-origin')
     parser.add_argument('--cef-ready-dll', type=Path, help='Pinned read-only exact-build CEF helper; required for install.')
+    parser.add_argument('--video-decoder-dll', type=Path, help='Opt-in pinned exact-build Server video decoder helper.')
     parser.add_argument('--apply', action='store_true', help='Apply the reviewed change; default only reviews.')
     args = parser.parse_args()
     try:
         if args.action == 'install':
             if args.server_origin is None:
                 parser.error('--server-origin is required for install')
-            result = install(args.game_root, args.loader_archive, origin=args.server_origin, cef_ready_dll=args.cef_ready_dll, apply=args.apply)
+            result = install(args.game_root, args.loader_archive, origin=args.server_origin,
+                             cef_ready_dll=args.cef_ready_dll, video_decoder_dll=args.video_decoder_dll, apply=args.apply)
         else:
             result = remove(args.game_root, args.loader_archive, apply=args.apply)
         print(json.dumps(result, indent=2))
