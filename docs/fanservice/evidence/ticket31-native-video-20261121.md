@@ -224,3 +224,20 @@ UE4SS log confirmed hook registration without recording decoder
 activation. These observations leave the Server origin of playback
 unverified in the original game. Finish, rewards, and Return to Menu
 completed, and the fixture game, helper, and Server exited.
+
+## Saved-video outage and reconnect transport (#33)
+
+With the same development Server and shipped avformat DLL, a disposable
+companion downloaded and pinned two neutral clips. FFmpeg opened a clip,
+read a packet, sought to eight seconds, and read another packet on each
+of three consecutive decoder URLs. The first used the Server. After the
+Server stopped, the second read the pinned snapshot and made no additional
+upstream requests. After restart with the same library identity, the
+third used the Server again. The four live byte-range requests returned
+206. Withdrawing the native heartbeat session returned 410, then 404 on
+the revoked URL. The relay and fixture Server listeners closed.
+
+This transport test supplied the `/open/` sequence explicitly to the
+shipped FFmpeg DLL. The decoder helper's sequence generation passed the
+C++ contract test. The native default pack and reconnect notice still
+need original-game acceptance.
