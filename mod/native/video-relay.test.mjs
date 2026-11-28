@@ -150,6 +150,16 @@ test('revokes a session when the same Server address returns an unproved library
   assert.equal((await fetch(url)).status, 404);
 });
 
+test('a replacement library cannot select a saved snapshot through its error response', async t => {
+  const origin = await upstream(t, (req, res) => {
+    res.writeHead(503, {[VIDEO_LIBRARY_HEADER]: 'different-library'}).end();
+  });
+  const snapshot = await snapshotFixture(t);
+  const {url} = await setup(t, {}, origin, async () => {}, snapshot);
+  assert.equal((await fetch(url + '/open/1')).status, 410);
+  assert.equal((await fetch(url + '/open/2')).status, 404);
+});
+
 test('pins an offline snapshot for one open and retries live on the next open', async t => {
   let available = false;
   let calls = 0;

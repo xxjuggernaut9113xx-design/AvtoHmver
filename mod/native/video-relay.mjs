@@ -228,6 +228,11 @@ export class NativeVideoRelay {
           ['ECONNREFUSED', 'ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT'].includes(code);
         if (!outage) throw error;
       }
+      const upstreamLibrary = upstream?.headers.get(VIDEO_LIBRARY_HEADER);
+      if (upstream?.status === 412 || upstreamLibrary != null && upstreamLibrary !== lease.libraryId) {
+        lease.revoke();
+        return;
+      }
       if (outage && selection && selection.source === undefined && lease.snapshot.has(id)) {
         if (!await this.#check(lease) || signal.aborted) return;
         selection.source = 'offline';
@@ -240,16 +245,12 @@ export class NativeVideoRelay {
       }
       if (lease.pendingGuard) await lease.pendingGuard;
       if (!await this.#check(lease) || signal.aborted) return;
-      if (upstream.status === 412) {
-        lease.revoke();
-        return;
-      }
       if (upstream.redirected || (upstream.url && upstream.url !== url.href) ||
           ![200, 206, 416].includes(upstream.status) ||
           ![null, 'identity'].includes(upstream.headers.get('content-encoding'))) {
         return fail(response, 502);
       }
-      if (upstream.headers.get(VIDEO_LIBRARY_HEADER) !== lease.libraryId) {
+      if (upstreamLibrary !== lease.libraryId) {
         lease.revoke();
         return;
       }
