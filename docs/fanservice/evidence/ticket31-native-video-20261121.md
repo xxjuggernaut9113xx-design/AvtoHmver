@@ -241,3 +241,28 @@ This transport test supplied the `/open/` sequence explicitly to the
 shipped FFmpeg DLL. The decoder helper's sequence generation passed the
 C++ contract test. The native default pack and reconnect notice still
 need original-game acceptance.
+
+## Original game Server playback with gameplay HUD detection
+
+The second 2026-11-28 run used the installed runtime from `887ba892`,
+original executable SHA-256
+`a8f46896593d8724cefb9a232db5772df48ae5731da78cfacbec82e98d040c10`,
+and decoder helper SHA-256
+`6085bf39e8a052f946a0c3cff10ae529533db458e4e7f0912d5f3033806b9673`.
+The Server and avformat DLL matched the checksums in the earlier range
+test. The native panel prepared the same two-member neutral pack before
+Classic Easy started from the original menu.
+
+The companion heartbeat published the active session at 03:26:07 local
+time. The first accepted video opens followed at 03:26:15. Both neutral
+test patterns were visible behind the original gameplay HUD, and the
+original log recorded a `NativeDirectOpen` transition for each filename.
+The companion recorded 23 Server GET responses, all HTTP 206, with 18
+for media ID 111 and 5 for ID 112. The native status log showed opening
+then ready on two sampled transitions. Return to Menu cleared the active
+session marker before Quit. The original game, native companion, and
+Server exited.
+
+The test used a healthy loopback connection. Behavior and status while
+buffered video packets stall after a successful decoder open still need
+direct evidence.
