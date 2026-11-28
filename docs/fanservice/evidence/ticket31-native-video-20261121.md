@@ -282,3 +282,20 @@ The game executable contains separate `AwaitingAsyncFrame` and
 decoder test established the post-open delay stimulus. It awaits a
 live renderer run to establish whether the game emits those diagnostics
 or exposes the stall to the player.
+
+## Delayed ranges during original gameplay
+
+The installed fixture at `5679e151` used a 2,500 ms hold after the
+first 131,072 bytes of selected ID 111 range responses. During Classic
+Easy, the companion observed 17 held responses. Seven resumed before
+being replaced or before the session ended. The game rendered both
+neutral patterns and logged ordinary direct opens and warm promotions.
+All 28 observed Server responses were HTTP 206 and used the two prepared
+media IDs. Return to Menu and Quit succeeded, and the fixture processes
+and listener closed.
+
+The game's live log contained no `AwaitingAsyncFrame` or `DecodeStall`
+entries, and sampled gameplay showed no buffering indicator. This
+establishes recovery from the injected network delay. It does not
+establish that the renderer ran out of ready frames or reported that
+condition to the player.
