@@ -211,3 +211,16 @@ sought to eight seconds, and read another packet. Both Server requests
 returned HTTP 206 with the expected library identity. Withdrawing the
 session prevented the next open without forwarding it to the Server.
 The isolated relay and Server exited. This was a direct decoder test.
+
+## Original Classic run on 2026-11-28
+
+The installed runtime at `fffa9936` used the decoder and development
+Server checksums recorded above. The Fanservice panel confirmed that
+the neutral video pack was prepared, and the original game displayed
+both neutral clips during an ordinary Classic Easy session. The game
+log recorded `NativeDirectOpen` for the extracted MP4 filenames. The
+companion heartbeat had no `video_session` during gameplay, and the
+UE4SS log confirmed hook registration without recording decoder
+activation. These observations leave the Server origin of playback
+unverified in the original game. Finish, rewards, and Return to Menu
+completed, and the fixture game, helper, and Server exited.

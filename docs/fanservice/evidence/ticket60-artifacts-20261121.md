@@ -272,3 +272,19 @@ their pre-upgrade SHA-256
 `0aad0fc500f42740ba1976ee01e9649164584e12e7ef672ac04bb03f013cc52c`.
 The emulator and its dedicated ADB server exited. The physical
 same-signer Android upgrade and release signing checks remain open.
+
+## Installed original Windows game full session
+
+On 2026-11-28, the disposable v0.05.1 Hotfix Public fixture prepared
+the neutral video pack from the installed Fanservice panel, then
+launched Classic on Easy from the original menu with a 100-stroke
+objective. The original Finish control produced Victory. Results
+reported 4:15, 126 strokes, a highest combo of 113, 134 XP, and 17 total
+unlock points. The resulting level was 3 with 48/145 XP. Return to Menu
+opened the original main menu. `PlayerSave.sav` and `ProgressionSave.sav`
+changed from their in-run hashes, and `BP_CHSaveGame.sav` kept its hash.
+The game, native companion, and fixture Server exited.
+
+The original run proves the Finish, rewards, and menu flow for the
+fixture. Server video playback needs its own acceptance because the
+companion did not report an active video session during this run.
