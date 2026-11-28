@@ -155,9 +155,9 @@ export class CompanionStore {
  }
  async resolveSnapshot(ref){return this._locked(async()=>{const state=await this._read();if(![...Object.values(state.snapshots),...Object.values(state.pins)].some(saved=>JSON.stringify(saved)===JSON.stringify(ref)))throw Error('Snapshot is not current or pinned by this profile.');return this._resolve(ref);});}
  async currentSnapshot(id){return this._locked(async()=>{const state=await this._read();if(!state.snapshots[id])throw Error('No downloaded snapshot exists.');return this._resolve(state.snapshots[id]);});}
- async pinSnapshot(id,sessionId,{assertCurrent=()=>{}}={}){
+ async pinSnapshot(id,sessionId,{expectedRevision,assertCurrent=()=>{}}={}){
   if(!text(sessionId,256)||!/^[A-Za-z0-9:_-]+$/.test(sessionId))throw Error('Invalid native session token.');
-  return this._locked(async()=>{const state=await this._read(),existing=state.pins[sessionId];if(existing&&existing.pack_id!==id)throw Error('Session pin belongs to a different pack.');const ref=existing||state.snapshots[id];if(!ref)throw Error('No downloaded snapshot exists.');const snapshot=await this._resolve(ref);if(!existing){await assertCurrent();state.pins[sessionId]=ref;state.revision++;await this._write(state);}return snapshot;});
+  return this._locked(async()=>{const state=await this._read();if(expectedRevision!==undefined)this._revision(state,expectedRevision);const existing=state.pins[sessionId];if(existing&&existing.pack_id!==id)throw Error('Session pin belongs to a different pack.');const ref=existing||state.snapshots[id];if(!ref)throw Error('No downloaded snapshot exists.');const snapshot=await this._resolve(ref);if(!existing){await assertCurrent();state.pins[sessionId]=ref;state.revision++;await this._write(state);}return snapshot;});
  }
  async releaseSession(sessionId,{assertCurrent=()=>{}}={}){return this._locked(async()=>{const state=await this._read();await assertCurrent();if(state.pins[sessionId]){delete state.pins[sessionId];state.revision++;await this._write(state);}return this._collect(state);});}
  async deleteSnapshot(id,{assertCurrent=()=>{}}={}){return this._locked(async()=>{const state=await this._read();await assertCurrent();if(state.snapshots[id]){state.retired.push(state.snapshots[id]);delete state.snapshots[id];state.revision++;await this._write(state);}return this._collect(state);});}

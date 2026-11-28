@@ -1,5 +1,6 @@
 import {randomBytes} from 'node:crypto';
 import {createServer} from 'node:http';
+import {createReadStream} from 'node:fs';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 
@@ -8,6 +9,7 @@ const mediaHeaders = [
   'etag', 'last-modified',
 ];
 const maxLeaseRequests = 16;
+const maxOpenSelections = 256;
 export const VIDEO_LIBRARY_HEADER = 'x-avtohmver-library-id';
 
 function streamOrigin(value) {
@@ -72,19 +74,22 @@ export class NativeVideoRelay {
     }
   }
 
-  add({origin, libraryId, ids, assertCurrent}) {
+  add({origin, libraryId, ids, assertCurrent, snapshot = new Map()}) {
     if (!this.#origin || this.#closing) throw new Error('Native video relay is not listening.');
     origin = streamOrigin(origin);
     const allowed = new Set(ids);
     if (!allowed.size || [...allowed].some(id => !Number.isSafeInteger(id) || id <= 0) ||
         typeof libraryId !== 'string' || !/^[A-Za-z0-9._-]{1,128}$/.test(libraryId) ||
-        typeof assertCurrent !== 'function') {
+        typeof assertCurrent !== 'function' || !(snapshot instanceof Map) ||
+        [...snapshot].some(([id, item]) => !allowed.has(id) || !item ||
+          typeof item.path !== 'string' || !Number.isSafeInteger(item.bytes) || item.bytes < 0 ||
+          typeof item.contentType !== 'string' || !item.contentType || /[\r\n]/.test(item.contentType))) {
       throw new Error('Invalid native video relay lease.');
     }
     const token = randomBytes(24).toString('hex');
     const lease = {
       allowed, origin, libraryId, assertCurrent, pendingGuard: undefined, operations: new Set(),
-      revoked: false, monitor: undefined,
+      revoked: false, monitor: undefined, snapshot, openSelections: new Map(), openHighWater: 0,
       revoke: () => {
         lease.revoked = true;
         this.#leases.delete(token);
@@ -94,7 +99,7 @@ export class NativeVideoRelay {
     };
     this.#leases.set(token, lease);
     const urls = new Map([...allowed].map(id => [id, this.#origin + '/' + token + '/' + id]));
-    return {urls, revoke: lease.revoke};
+    return {urls, revoke: lease.revoke, get revoked() { return lease.revoked; }};
   }
 
   #check(lease) {
@@ -114,7 +119,7 @@ export class NativeVideoRelay {
 
   async #handle(request, response) {
     if (request.headers.host !== this.#origin?.slice('http://'.length)) return fail(response, 400);
-    const route = /^\/([a-f0-9]{48})\/([1-9]\d{0,15})$/.exec(request.url);
+    const route = /^\/([a-f0-9]{48})\/([1-9]\d{0,15})(?:\/open\/([1-9]\d{0,15}))?$/.exec(request.url);
     const lease = route && this.#leases.get(route[1]);
     const id = route && Number(route[2]);
     if (!lease?.allowed.has(id)) return fail(response, 404);
@@ -127,6 +132,9 @@ export class NativeVideoRelay {
       return fail(response, 400);
     }
     if (lease.operations.size >= maxLeaseRequests) return fail(response, 503);
+
+    const openSequence = route[3] === undefined ? undefined : Number(route[3]);
+    if (openSequence !== undefined && !Number.isSafeInteger(openSequence)) return fail(response, 404);
 
     const controller = new AbortController();
     const {signal} = controller;
@@ -150,14 +158,62 @@ export class NativeVideoRelay {
     lease.monitor ??= setInterval(() => void this.#check(lease), this.#checkIntervalMs);
 
     let upstream;
+    let selection;
+    let selectionOwner = false;
+    let cancelFetch;
     try {
       if (!await this.#check(lease) || signal.aborted) return;
       const url = new URL('/api/media/' + id + '/stream', lease.origin);
       const headers = {'accept-encoding': 'identity', [VIDEO_LIBRARY_HEADER]: lease.libraryId};
       if (range !== undefined) headers.range = range;
-      timer = setTimeout(() => controller.abort(504), this.#headerTimeoutMs);
-      upstream = await this.#fetch(url, {method: request.method, headers, redirect: 'error', signal});
-      clearTimeout(timer);
+      let source = 'live';
+      if (openSequence !== undefined) {
+        const key = id + ':' + openSequence;
+        selection = lease.openSelections.get(key);
+        if (!selection) {
+          if (openSequence <= lease.openHighWater) return fail(response, 410);
+          lease.openHighWater = openSequence;
+          let decide;
+          selection = {source: undefined, decided: new Promise(resolve => { decide = resolve; }), decide};
+          selectionOwner = true;
+          lease.openSelections.set(key, selection);
+          while (lease.openSelections.size > maxOpenSelections) {
+            lease.openSelections.delete(lease.openSelections.keys().next().value);
+          }
+        }
+        if (!selectionOwner && selection.source === undefined) await selection.decided;
+        source = selection.source;
+      }
+      if (signal.aborted) return;
+      if (source === 'offline') return await this.#serveSnapshot(request, response, lease.snapshot.get(id), range, signal);
+      if (source === 'failed') return fail(response, 502);
+
+      let outage = false;
+      const fetchController = selection ? new AbortController() : controller;
+      cancelFetch = () => fetchController.abort(signal.reason);
+      if (selection) signal.addEventListener('abort', cancelFetch, {once: true});
+      try {
+        timer = setTimeout(() => fetchController.abort(504), this.#headerTimeoutMs);
+        upstream = await this.#fetch(url, {method: request.method, headers, redirect: 'error', signal: fetchController.signal});
+        clearTimeout(timer);
+        outage = upstream.status === 404 || upstream.status >= 500 && upstream.status <= 599;
+      } catch (error) {
+        clearTimeout(timer);
+        const code = error?.cause?.code ?? error?.code;
+        outage = fetchController.signal.reason === 504 ||
+          ['ECONNREFUSED', 'ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT'].includes(code);
+        if (!outage) throw error;
+      }
+      if (outage && selection && selection.source === undefined && lease.snapshot.has(id)) {
+        if (!await this.#check(lease) || signal.aborted) return;
+        selection.source = 'offline';
+        selection.decide();
+        return await this.#serveSnapshot(request, response, lease.snapshot.get(id), range, signal);
+      }
+      if (!upstream) {
+        if (!signal.aborted) return fail(response, 502);
+        return;
+      }
       if (lease.pendingGuard) await lease.pendingGuard;
       if (!await this.#check(lease) || signal.aborted) return;
       if (upstream.status === 412) {
@@ -173,6 +229,11 @@ export class NativeVideoRelay {
         lease.revoke();
         return;
       }
+      if (selection && selection.source === undefined) {
+        selection.source = 'live';
+        selection.decide();
+      }
+      response.setHeader('x-fanservice-source', 'live');
       for (const name of mediaHeaders) {
         const value = upstream.headers.get(name);
         if (value !== null) response.setHeader(name, value);
@@ -183,11 +244,47 @@ export class NativeVideoRelay {
     } catch {
       if (!signal.aborted) fail(response, 502);
     } finally {
+      if (selectionOwner && selection.source === undefined) {
+        selection.source = 'failed';
+        selection.decide();
+      }
       release();
       response.removeListener('close', disconnect);
       signal.removeEventListener('abort', abort);
+      if (cancelFetch) signal.removeEventListener('abort', cancelFetch);
       if (upstream?.body && !upstream.body.locked) void upstream.body.cancel().catch(() => {});
     }
+  }
+
+  async #serveSnapshot(request, response, snapshot, range, signal) {
+    if (!snapshot || signal.aborted) return fail(response, 502);
+    let start = 0;
+    let end = snapshot.bytes - 1;
+    let status = 200;
+    if (range !== undefined) {
+      const [, first, last] = /^bytes=(\d*)-(\d*)$/i.exec(range);
+      if (first) {
+        start = Number(BigInt(first));
+        end = last ? Number(BigInt(last)) : end;
+      } else {
+        const suffix = Number(BigInt(last));
+        start = Math.max(0, snapshot.bytes - suffix);
+      }
+      if (start >= snapshot.bytes || !Number.isSafeInteger(start)) {
+        response.writeHead(416, {'cache-control': 'no-store', 'content-range': `bytes */${snapshot.bytes}`});
+        return response.end();
+      }
+      end = Math.min(end, snapshot.bytes - 1);
+      status = 206;
+    }
+    const length = Math.max(0, end - start + 1);
+    response.writeHead(status, {
+      'accept-ranges': 'bytes', 'cache-control': 'no-store', 'content-length': String(length),
+      'content-type': snapshot.contentType, 'x-fanservice-source': 'offline',
+      ...(status === 206 ? {'content-range': `bytes ${start}-${end}/${snapshot.bytes}`} : {}),
+    });
+    if (request.method === 'HEAD' || !length) return response.end();
+    await pipeline(createReadStream(snapshot.path, {start, end}), response, {signal});
   }
 
   async close() {

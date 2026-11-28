@@ -31,6 +31,9 @@ pack, then start a session from the original game menu. The runtime
 installer retains an already installed pinned helper during updates.
 Use a Server build that confirms `x-avtohmver-library-id` on media
 responses. The companion checks that support before preparing a session.
+To use a saved video copy during an outage, install the current helper
+explicitly and save the pack before preparing it. One decoder open keeps
+its source across byte ranges. The next open can try the Server again.
 
 That command only reviews the target and file hashes. Add `--apply` to install.
 Remote Server origins require HTTPS; plain HTTP is accepted only on loopback.

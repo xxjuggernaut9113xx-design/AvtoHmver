@@ -53,7 +53,8 @@ test('only a supported native decoder exposes one-session video preparation',asy
  const f=setup();f.sandbox.__fanserviceNativeVideo=true;
  await f.button('Refresh saved game profile').onclick();
  await f.button('Use Server videos next session').onclick();
- assert.deepEqual(f.calls.at(-1),{action:'videoprepare',payload:{pack_id:'custom:neutral',expected_revision:7,decoder_handoff:true}});
+ assert.deepEqual(f.calls.find(call=>call.action==='videoprepare'),{action:'videoprepare',payload:{pack_id:'custom:neutral',expected_revision:7,decoder_handoff:true}});
+ assert.equal(f.calls.at(-1).action,'companionread');
  assert.match(f.message(),/start a session from the original menu/);
 });
 test('invalid soundtrack IDs fail before any game or worker request',async()=>{

@@ -193,8 +193,8 @@ test('native video preparation rejects different libraries, stale profile and in
  await assert.rejects(invalid.call('videoprepare', selection), /invalid native video stream/i);
 });
 
-async function issueVideoCommand(f) {
- const request = f.request('videoprepare', {pack_id: pack.id, expected_revision: 1, decoder_handoff: true});
+async function issueVideoCommand(f, expectedRevision = 1) {
+ const request = f.request('videoprepare', {pack_id: pack.id, expected_revision: expectedRevision, decoder_handoff: true});
  const plan = await f.host.handle(request);
  const file = path.join(f.runtimeDir, '.fanservice-video-command.' + request.nonce);
  const [message, nonce, generation, epoch, session, ...lines] = (await fs.readFile(file, 'utf8')).split('\n');
@@ -210,6 +210,43 @@ async function issueVideoCommand(f) {
  }
  return {plan, urls};
 }
+
+test('native video retains its saved generation until the original session ends', {timeout: 5000}, async t => {
+ let offline = false;
+ const f = await videoFixture(t, async (url, {method}) => {
+  if (String(url).includes('/resolve')) return json({library_id: pack.library_id, media: resolvedVideos});
+  if (method === 'HEAD') return new Response(null, {headers: {[VIDEO_LIBRARY_HEADER]: pack.library_id}});
+  if (offline) throw Object.assign(new Error('Server exited'), {code: 'ECONNREFUSED'});
+  return new Response('live', {headers: {[VIDEO_LIBRARY_HEADER]: pack.library_id}});
+ });
+ t.after(() => f.host.closeVideoRelay());
+ const store = await f.host.store(await f.host.context());
+ const manifest = {library_id: pack.library_id, media: installedVideos.map(item => ({
+  ...item, tags: ['slow'], url: `/api/media/${item.id}/stream`,
+ }))};
+ const snapshot = await store.downloadSnapshot(pack.id, {manifest, origin: 'http://127.0.0.1:42169',
+  fetch: async () => new Response('cached'), expectedRevision: 1});
+ const {plan, urls} = await issueVideoCommand(f, 2);
+ f.state.video_session = plan.session_id;
+ await f.pulse();
+ await f.host.reapVideo();
+ await assert.rejects(f.call('sessionrelease', {session_id: plan.session_id}), /still holds/);
+ await f.call('snapshotdelete', {pack_id: pack.id});
+ assert.equal((await store.read()).pins[plan.session_id].generation, snapshot.generation);
+ offline = true;
+ const cached = await fetch(urls[0] + '/open/1', {headers: {Range: 'bytes=1-3'}});
+ assert.equal(cached.status, 206);
+ assert.equal(await cached.text(), 'ach');
+ offline = false;
+ assert.equal(await (await fetch(urls[0] + '/open/1')).text(), 'cached');
+ assert.equal(await (await fetch(urls[0] + '/open/2')).text(), 'live');
+ delete f.state.video_session;
+ await f.pulse();
+ await f.host.reapVideo();
+ assert.equal((await store.read()).pins[plan.session_id], undefined);
+ await assert.rejects(fs.stat(snapshot.media[0].path), {code: 'ENOENT'});
+ assert.equal((await fetch(urls[0] + '/open/3')).status, 404);
+});
 
 test('decoder command streams only frozen, currently authorized video members', {timeout: 5000}, async t => {
  const f = await videoFixture(t, async (url, {headers, method}) => {

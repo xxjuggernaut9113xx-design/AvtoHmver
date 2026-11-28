@@ -47,7 +47,8 @@ PRE_RELAY_CEF_OWNED = LEGACY_OWNED | {CEF_READY_FILE}
 PRE_DECODER_OWNED = PRE_RELAY_CEF_OWNED | {'Native/video-relay.mjs'}
 VIDEO_SCRIPT = 'Scripts/video_session.lua'
 VIDEO_DECODER_FILE = 'Native/fanservice-video-decoder.dll'
-VIDEO_DECODER_SHA256 = '13742329e2dc72a29135293e3039279da8f2ff7170d225b41fd1a328f73c38fe'
+VIDEO_DECODER_SHA256 = '6085bf39e8a052f946a0c3cff10ae529533db458e4e7f0912d5f3033806b9673'
+PRE_SNAPSHOT_VIDEO_DECODER_SHA256 = '13742329e2dc72a29135293e3039279da8f2ff7170d225b41fd1a328f73c38fe'
 OWNED = PRE_DECODER_OWNED | {VIDEO_SCRIPT}
 SUPPORTED_OWNED = (OWNED | {VIDEO_DECODER_FILE}, OWNED, PRE_DECODER_OWNED, PRE_RELAY_CEF_OWNED, LEGACY_OWNED)
 
@@ -220,7 +221,7 @@ def _payload(origin, cef_ready_dll, video_decoder_dll=None):
         if not decoder.is_file() or not 0 < decoder.stat().st_size <= 1024 * 1024:
             raise ValueError('Video decoder helper is missing or exceeds its size limit.')
         decoder_bytes = decoder.read_bytes()
-        if _hash(decoder_bytes) != VIDEO_DECODER_SHA256:
+        if _hash(decoder_bytes) not in (VIDEO_DECODER_SHA256, PRE_SNAPSHOT_VIDEO_DECODER_SHA256):
             raise ValueError('Video decoder helper SHA-256 does not match the pinned build.')
         result[VIDEO_DECODER_FILE] = decoder_bytes
     result['server-origin.txt'] = (validate_origin(origin) + '\n').encode()

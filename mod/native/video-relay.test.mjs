@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createServer, get, request} from 'node:http';
+import {mkdtemp, rm, writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {test} from 'node:test';
 import {setTimeout as delay} from 'node:timers/promises';
 import {NativeVideoRelay, VIDEO_LIBRARY_HEADER} from './video-relay.mjs';
@@ -20,12 +23,20 @@ async function upstream(t, handler) {
   return 'http://127.0.0.1:' + server.address().port;
 }
 
-async function setup(t, options, origin, assertCurrent = async () => {}) {
+async function setup(t, options, origin, assertCurrent = async () => {}, snapshot) {
   const relay = new NativeVideoRelay(options);
   await relay.listen();
   t.after(() => relay.close());
-  const lease = relay.add({origin, libraryId, ids: [42], assertCurrent});
+  const lease = relay.add({origin, libraryId, ids: [42], assertCurrent, snapshot});
   return {...lease, relay, url: lease.urls.get(42)};
+}
+
+async function snapshotFixture(t, contents = 'offline-video') {
+  const directory = await mkdtemp(join(tmpdir(), 'video-relay-'));
+  const path = join(directory, '42.mp4');
+  await writeFile(path, contents);
+  t.after(() => rm(directory, {recursive: true, force: true}));
+  return new Map([[42, {path, bytes: Buffer.byteLength(contents), contentType: 'video/mp4'}]]);
 }
 
 test('streams fixed media ranges and forwards only selected headers', async t => {
@@ -137,6 +148,72 @@ test('revokes a session when the same Server address returns an unproved library
   assert.equal(response.status, 410);
   assert.equal(await response.text(), '');
   assert.equal((await fetch(url)).status, 404);
+});
+
+test('pins an offline snapshot for one open and retries live on the next open', async t => {
+  let available = false;
+  let calls = 0;
+  const origin = await upstream(t, (req, res) => {
+    calls++;
+    if (!available) return res.writeHead(503).end();
+    res.writeHead(206, {
+      [VIDEO_LIBRARY_HEADER]: libraryId, 'content-range': 'bytes 2-4/10',
+      'content-length': '3', 'content-type': 'video/mp4',
+    }).end('234');
+  });
+  const snapshot = await snapshotFixture(t, '0123456789');
+  const {url} = await setup(t, {}, origin, async () => {}, snapshot);
+
+  const first = await fetch(url + '/open/1', {headers: {range: 'bytes=2-4'}});
+  assert.equal(first.status, 206);
+  assert.equal(first.headers.get('x-fanservice-source'), 'offline');
+  assert.equal(first.headers.get('content-range'), 'bytes 2-4/10');
+  assert.equal(await first.text(), '234');
+
+  available = true;
+  const sameOpen = await fetch(url + '/open/1', {headers: {range: 'bytes=5-7'}});
+  assert.equal(sameOpen.headers.get('x-fanservice-source'), 'offline');
+  assert.equal(await sameOpen.text(), '567');
+  assert.equal(calls, 1, 'a pinned offline open must not probe or mix in live bytes');
+
+  const nextOpen = await fetch(url + '/open/2', {headers: {range: 'bytes=2-4'}});
+  assert.equal(nextOpen.headers.get('x-fanservice-source'), 'live');
+  assert.equal(await nextOpen.text(), '234');
+  assert.equal(calls, 2);
+});
+
+test('a live decoder open fails promptly on disconnect and keeps its source', {timeout: 3000}, async t => {
+  let reachable = true;
+  const origin = await upstream(t, (req, res) => {
+    res.writeHead(200, {[VIDEO_LIBRARY_HEADER]: libraryId}).end('live');
+  });
+  const fetchUpstream = (url, options) => {
+    if (reachable) return fetch(url, options);
+    throw Object.assign(new Error('Server exited'), {code: 'ECONNREFUSED'});
+  };
+  const snapshot = await snapshotFixture(t);
+  const {url} = await setup(t, {fetch: fetchUpstream}, origin, async () => {}, snapshot);
+  assert.equal(await (await fetch(url + '/open/1')).text(), 'live');
+  reachable = false;
+  assert.equal((await fetch(url + '/open/1')).status, 502);
+  assert.equal((await fetch(url)).status, 502);
+  assert.equal(await (await fetch(url + '/open/2')).text(), 'offline-video');
+});
+
+test('serves offline HEAD and suffix ranges but keeps legacy URLs live-only', async t => {
+  const origin = await upstream(t, (req, res) => res.writeHead(404).end());
+  const snapshot = await snapshotFixture(t, '0123456789');
+  const {url} = await setup(t, {}, origin, async () => {}, snapshot);
+  assert.equal((await fetch(url)).status, 502);
+
+  const head = await fetch(url + '/open/1', {method: 'HEAD', headers: {range: 'bytes=-3'}});
+  assert.equal(head.status, 206);
+  assert.equal(head.headers.get('content-range'), 'bytes 7-9/10');
+  assert.equal(head.headers.get('content-length'), '3');
+  assert.equal(await head.text(), '');
+  const unsatisfiable = await fetch(url + '/open/1', {headers: {range: 'bytes=10-'}});
+  assert.equal(unsatisfiable.status, 416);
+  assert.equal(unsatisfiable.headers.get('content-range'), 'bytes */10');
 });
 
 for (const ending of ['revoke', 'stale', 'close']) {

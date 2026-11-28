@@ -18,8 +18,9 @@ int main(){
  assert(valid_route(member,root,u));
  assert(!valid_route(normalized_path("D:/Game/CockHero/Extracted/fanservice-test/media/A.mp4"),root,u));
  assert(!valid_route(root+"fanservice-test\\media\\..\\video.mp4",root,u));
- Decoder d;Routes r{{member,u}};d.arm(r);AVFormatContext* c{};assert(d.open(open_ok,close_ok,&c,"C:/Game/CockHero/Extracted/Fanservice-test/media/A.mp4",nullptr,nullptr)==0);assert(opened==u&&c&&d.status()==Status::ready);close_ok(&c);
+ Decoder d;Routes r{{member,u}};d.arm(r);AVFormatContext* c{};assert(d.open(open_ok,close_ok,&c,"C:/Game/CockHero/Extracted/Fanservice-test/media/A.mp4",nullptr,nullptr)==0);assert(opened==std::string(u)+"/open/1"&&c&&d.status()==Status::ready);close_ok(&c);
+ d.clear();d.arm(r);assert(d.open(open_ok,close_ok,&c,member.c_str(),nullptr,nullptr)==0);assert(opened==std::string(u)+"/open/2"&&c);close_ok(&c);
  opened.clear();assert(d.open(open_ok,close_ok,&c,"C:\\other.mp4",nullptr,nullptr)==0&&opened=="C:\\other.mp4");close_ok(&c);d.clear();assert(d.status()==Status::idle);
- d.arm(r);int result{};std::thread worker([&]{result=d.open(open_wait,close_ok,&c,member.c_str(),nullptr,nullptr);});{std::unique_lock lock(gate_lock);gate.wait(lock,[]{return entered;});}assert(d.status()==Status::opening);d.clear();{std::lock_guard lock(gate_lock);release_open=true;}gate.notify_all();worker.join();assert(result==-1414092869&&c==nullptr&&closes==3&&d.status()==Status::idle);
+ d.arm(r);int result{};std::thread worker([&]{result=d.open(open_wait,close_ok,&c,member.c_str(),nullptr,nullptr);});{std::unique_lock lock(gate_lock);gate.wait(lock,[]{return entered;});}assert(d.status()==Status::opening);d.clear();{std::lock_guard lock(gate_lock);release_open=true;}gate.notify_all();worker.join();assert(result==-1414092869&&c==nullptr&&closes==4&&d.status()==Status::idle);
  std::cout<<"video decoder contract passed\n";
 }

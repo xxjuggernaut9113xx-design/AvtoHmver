@@ -9,7 +9,7 @@ in-flight open fail closed rather than publishing its decoder context.
 Build with the retained pinned external headers and loader:
 
 ```powershell
-python mod/native/video-decoder/build.py --dependencies D:/reJOIce/Deliverables/fanservice-native-session-20261026/delegate-reader-build/deps --loader E:/fanservice-mod-lab/ticket36-clean-75386ff3e7ba4d38935345acd7db1bbf/CockHero/Binaries/Win64/ue4ss/UE4SS.dll --output E:/avtohmver-build/video-decoder-ticket31
+python mod/native/video-decoder/build.py --dependencies D:/reJOIce/Deliverables/fanservice-native-session-20261026/delegate-reader-build/deps --loader E:/fanservice-mod-lab/ticket36-clean-75386ff3e7ba4d38935345acd7db1bbf/CockHero/Binaries/Win64/ue4ss/UE4SS.dll --output E:/avtohmver-build/video-decoder-ticket33
 ```
 
 Lua API:

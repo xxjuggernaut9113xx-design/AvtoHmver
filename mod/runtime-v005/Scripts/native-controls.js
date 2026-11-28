@@ -100,6 +100,7 @@ html.fanservice-game{color-scheme:dark;--panel:#090909;--accent:#fff;background:
    if(globalThis.__fanserviceNativeVideo===true)button('Use Server videos next session',async()=>{
     sameServer();show('Preparing the selected pack’s Server videos.');
     await request('videoprepare',{pack_id:pack.id,expected_revision:current.revision,decoder_handoff:true});
+    await refresh();
     show('Server videos prepared. Go back and start a session from the original menu.');
    },row);
    button('Save pack with selected soundtrack',async()=>{const id=trackId();sameServer();show('Saving the selected media and soundtrack.');await request('snapshotdownload',{pack_id:pack.id,track_id:id,expected_revision:current.revision});await refresh();show('Saved copy ready. Existing sessions keep their current files.');},row);

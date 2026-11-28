@@ -4,6 +4,7 @@
 #include <charconv>
 #include <cstdint>
 #include <filesystem>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -99,6 +100,7 @@ class Decoder {
 
     std::mutex lock_;
     std::shared_ptr<Generation> active_;
+    std::uint64_t open_sequence_{};
 
 public:
     void arm(Routes routes) {
@@ -121,23 +123,32 @@ public:
     int open(OpenInput original, CloseInput close, AVFormatContext** context, const char* filename,
              const AVInputFormat* format, AVDictionary** options) {
         std::shared_ptr<Generation> generation;
-        const std::string* target = nullptr;
+        std::string target;
+        bool sequence_exhausted = false;
         if (filename) {
             const std::lock_guard lock(lock_);
             if (active_) {
                 const auto route = active_->routes.find(normalized_path(filename));
                 if (route != active_->routes.end()) {
-                    generation = active_;
-                    target = &route->second;
-                    ++generation->opening;
+                    if (open_sequence_ == std::numeric_limits<std::uint64_t>::max()) {
+                        sequence_exhausted = true;
+                    } else {
+                        generation = active_;
+                        target = route->second + "/open/" + std::to_string(++open_sequence_);
+                        ++generation->opening;
+                    }
                 }
             }
         }
-        if (!target) return original(context, filename, format, options);
+        if (sequence_exhausted) {
+            if (context) *context = nullptr;
+            return -1414092869;
+        }
+        if (!generation) return original(context, filename, format, options);
 
         // Keep FFmpeg's output private until the session generation is checked.
         auto opened = context ? *context : nullptr;
-        const auto result = original(context ? &opened : nullptr, target->c_str(), format, options);
+        const auto result = original(context ? &opened : nullptr, target.c_str(), format, options);
         {
             const std::lock_guard lock(lock_);
             --generation->opening;
