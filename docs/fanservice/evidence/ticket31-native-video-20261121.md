@@ -195,3 +195,19 @@ that ordering and ignored callbacks from a foreign progression object.
 The startup observation verifies registration. It leaves callback
 delivery, visible ordinary gameplay playback, and player-visible
 buffering to be verified in a live session.
+
+## Server library identity on native ranges
+
+Native preparation now checks the expected library on a media HEAD
+request. The relay requires the same identity on every successful
+range response, so an address reused by a different library cannot
+serve an identically numbered clip to the active session.
+
+The locked Windows development Server built from the worktree had
+SHA-256 `66dd644c86738ca4dd0bcc5ac5b63d46fa8753aeb940e29f34998fa679034d7d`.
+It returned HTTP 412 without a range for the wrong library. The exact
+shipped FFmpeg opened the neutral fixture via the relay, read a packet,
+sought to eight seconds, and read another packet. Both Server requests
+returned HTTP 206 with the expected library identity. Withdrawing the
+session prevented the next open without forwarding it to the Server.
+The isolated relay and Server exited. This was a direct decoder test.
