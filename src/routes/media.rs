@@ -59,6 +59,7 @@ struct StreamMeta {
 
 static STREAM_META_CACHE: OnceLock<Mutex<HashMap<(PathBuf, i64), StreamMeta>>> = OnceLock::new();
 const STREAM_META_CACHE_LIMIT: usize = 1024;
+const STREAM_LIBRARY_HEADER: &str = "x-avtohmver-library-id";
 
 fn stream_meta_cache() -> &'static Mutex<HashMap<(PathBuf, i64), StreamMeta>> {
     STREAM_META_CACHE.get_or_init(|| Mutex::new(HashMap::new()))
@@ -138,11 +139,37 @@ async fn serve_stream(
             "Viewer role cannot stream media",
             head_only,
             None,
+            None,
         );
     }
+    let requested_libraries = headers.get_all(STREAM_LIBRARY_HEADER);
+    let mut requested = requested_libraries.iter();
+    let library_id = match (requested.next(), requested.next()) {
+        (None, _) => None,
+        (Some(value), None) if value.to_str().ok() == Some(state.instance_id.as_str()) => {
+            Some(value)
+        }
+        _ => {
+            return stream_error(
+                StatusCode::PRECONDITION_FAILED,
+                "Expected one matching library ID",
+                head_only,
+                None,
+                None,
+            );
+        }
+    };
     let (mut file, total, path) = match resolve_stream_target(state, id).await {
         Some(target) => target,
-        None => return stream_error(StatusCode::NOT_FOUND, "Media not found", head_only, None),
+        None => {
+            return stream_error(
+                StatusCode::NOT_FOUND,
+                "Media not found",
+                head_only,
+                None,
+                None,
+            )
+        }
     };
     let range = headers.get(header::RANGE).map(HeaderValue::to_str);
     let plan = match range {
@@ -158,6 +185,7 @@ async fn serve_stream(
                 "Invalid or unsatisfiable byte range",
                 head_only,
                 Some(total),
+                library_id,
             );
         }
     };
@@ -175,6 +203,7 @@ async fn serve_stream(
         header::HeaderName::from_static("x-content-type-options"),
         HeaderValue::from_static("nosniff"),
     );
+    write_stream_library(&mut response_headers, library_id);
     if plan.partial {
         response_headers.insert(
             header::CONTENT_RANGE,
@@ -208,6 +237,7 @@ fn stream_error(
     message: &str,
     head_only: bool,
     total: Option<u64>,
+    library_id: Option<&HeaderValue>,
 ) -> Response {
     let mut headers = HeaderMap::new();
     headers.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
@@ -221,12 +251,23 @@ fn stream_error(
             HeaderValue::from_str(&format!("bytes */{total}")).unwrap(),
         );
     }
+    write_stream_library(&mut headers, library_id);
     let body = if head_only {
         Body::empty()
     } else {
         Body::from(format!(r#"{{"error":"{message}"}}"#))
     };
     (status, headers, body).into_response()
+}
+
+fn write_stream_library(headers: &mut HeaderMap, library_id: Option<&HeaderValue>) {
+    if let Some(id) = library_id {
+        headers.insert(STREAM_LIBRARY_HEADER, id.clone());
+        headers.insert(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("private, no-store"),
+        );
+    }
 }
 
 fn media_content_type(path: &std::path::Path) -> &'static str {
@@ -1332,6 +1373,72 @@ mod tests {
         // Unknown media is still a 404.
         let response = serve_stream(&state, 999, HeaderMap::new(), Method::GET, host).await;
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn stream_library_id_handshake_is_exact_and_echoed() {
+        let root = tempfile::tempdir().unwrap();
+        let (state, _file) = streamable_state(&root);
+        let host = Caller::host();
+
+        let mut scoped = HeaderMap::new();
+        scoped.insert(
+            "x-avtohmver-library-id",
+            HeaderValue::from_static("test-instance"),
+        );
+
+        let response = serve_stream(&state, 1, scoped.clone(), Method::GET, host).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            response.headers()["x-avtohmver-library-id"],
+            "test-instance"
+        );
+
+        let mut partial = scoped.clone();
+        partial.insert(header::RANGE, HeaderValue::from_static("bytes=2-5"));
+        let response = serve_stream(&state, 1, partial, Method::HEAD, host).await;
+        assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
+        assert_eq!(
+            response.headers()["x-avtohmver-library-id"],
+            "test-instance"
+        );
+
+        let mut unsatisfiable = scoped.clone();
+        unsatisfiable.insert(header::RANGE, HeaderValue::from_static("bytes=99-"));
+        let response = serve_stream(&state, 1, unsatisfiable, Method::HEAD, host).await;
+        assert_eq!(response.status(), StatusCode::RANGE_NOT_SATISFIABLE);
+        assert_eq!(
+            response.headers()["x-avtohmver-library-id"],
+            "test-instance"
+        );
+
+        let mut mismatch = HeaderMap::new();
+        mismatch.insert(
+            "x-avtohmver-library-id",
+            HeaderValue::from_static("other-instance"),
+        );
+        let response = serve_stream(&state, 999, mismatch, Method::GET, host).await;
+        assert_eq!(response.status(), StatusCode::PRECONDITION_FAILED);
+
+        let mut duplicate = scoped.clone();
+        duplicate.append(
+            "x-avtohmver-library-id",
+            HeaderValue::from_static("test-instance"),
+        );
+        let response = serve_stream(&state, 1, duplicate, Method::GET, host).await;
+        assert_eq!(response.status(), StatusCode::PRECONDITION_FAILED);
+
+        let mut malformed = HeaderMap::new();
+        malformed.insert(
+            "x-avtohmver-library-id",
+            HeaderValue::from_bytes(&[0xff]).unwrap(),
+        );
+        let response = serve_stream(&state, 1, malformed, Method::GET, host).await;
+        assert_eq!(response.status(), StatusCode::PRECONDITION_FAILED);
+
+        let response = serve_stream(&state, 1, HeaderMap::new(), Method::GET, host).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert!(response.headers().get("x-avtohmver-library-id").is_none());
     }
 
     #[tokio::test]

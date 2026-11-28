@@ -8,6 +8,7 @@ const mediaHeaders = [
   'etag', 'last-modified',
 ];
 const maxLeaseRequests = 16;
+export const VIDEO_LIBRARY_HEADER = 'x-avtohmver-library-id';
 
 function streamOrigin(value) {
   const url = new URL(value);
@@ -71,17 +72,18 @@ export class NativeVideoRelay {
     }
   }
 
-  add({origin, ids, assertCurrent}) {
+  add({origin, libraryId, ids, assertCurrent}) {
     if (!this.#origin || this.#closing) throw new Error('Native video relay is not listening.');
     origin = streamOrigin(origin);
     const allowed = new Set(ids);
     if (!allowed.size || [...allowed].some(id => !Number.isSafeInteger(id) || id <= 0) ||
+        typeof libraryId !== 'string' || !/^[A-Za-z0-9._-]{1,128}$/.test(libraryId) ||
         typeof assertCurrent !== 'function') {
       throw new Error('Invalid native video relay lease.');
     }
     const token = randomBytes(24).toString('hex');
     const lease = {
-      allowed, origin, assertCurrent, pendingGuard: undefined, operations: new Set(),
+      allowed, origin, libraryId, assertCurrent, pendingGuard: undefined, operations: new Set(),
       revoked: false, monitor: undefined,
       revoke: () => {
         lease.revoked = true;
@@ -151,17 +153,25 @@ export class NativeVideoRelay {
     try {
       if (!await this.#check(lease) || signal.aborted) return;
       const url = new URL('/api/media/' + id + '/stream', lease.origin);
-      const headers = {'accept-encoding': 'identity'};
+      const headers = {'accept-encoding': 'identity', [VIDEO_LIBRARY_HEADER]: lease.libraryId};
       if (range !== undefined) headers.range = range;
       timer = setTimeout(() => controller.abort(504), this.#headerTimeoutMs);
       upstream = await this.#fetch(url, {method: request.method, headers, redirect: 'error', signal});
       clearTimeout(timer);
       if (lease.pendingGuard) await lease.pendingGuard;
       if (!await this.#check(lease) || signal.aborted) return;
+      if (upstream.status === 412) {
+        lease.revoke();
+        return;
+      }
       if (upstream.redirected || (upstream.url && upstream.url !== url.href) ||
           ![200, 206, 416].includes(upstream.status) ||
           ![null, 'identity'].includes(upstream.headers.get('content-encoding'))) {
         return fail(response, 502);
+      }
+      if (upstream.headers.get(VIDEO_LIBRARY_HEADER) !== lease.libraryId) {
+        lease.revoke();
+        return;
       }
       for (const name of mediaHeaders) {
         const value = upstream.headers.get(name);

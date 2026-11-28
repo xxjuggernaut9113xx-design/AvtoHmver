@@ -7,6 +7,7 @@ import {NativeCompanionHost} from './host.mjs';
 import {nativeBuildConfig,DEFAULT_NATIVE_BUILD} from './game-identity.mjs';
 import {sealConnection} from './sealed-test.mjs';
 import {createHash} from 'node:crypto';
+import {VIDEO_LIBRARY_HEADER} from './video-relay.mjs';
 const pack={id:'custom:test',name:'Synthetic',description:'Neutral fixture',library_id:'library-one',unlock_cost:1,selection:{ids:[1],rules:[]}};
 const music={protocol:1,library_id:'library-one',track_id:1,recording_id:'sha1:'+'a'.repeat(40),duration:12,native_stream_url:'/api/music/tracks/1/stream?native=true',beatmap:{meta:{duration:12,bpm:120},beats:[{time:0,type:'stroke'},{time:1,type:'rest'}],events:[]}};
 const json=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{'content-type':'application/json'}});
@@ -211,11 +212,13 @@ async function issueVideoCommand(f) {
 }
 
 test('decoder command streams only frozen, currently authorized video members', {timeout: 5000}, async t => {
- const f = await videoFixture(t, async (url, {headers}) => {
+ const f = await videoFixture(t, async (url, {headers, method}) => {
   if (String(url).includes('/resolve')) return json({library_id: pack.library_id, media: resolvedVideos});
+  assert.equal(headers[VIDEO_LIBRARY_HEADER], pack.library_id);
+  if (method === 'HEAD') return new Response(null, {headers: {[VIDEO_LIBRARY_HEADER]: pack.library_id}});
   assert.equal(new URL(url).pathname, '/api/media/112/stream');
   assert.equal(headers.range, 'bytes=1-2');
-  return new Response('ab', {status: 206, headers: {'content-range': 'bytes 1-2/10'}});
+  return new Response('ab', {status: 206, headers: {'content-range': 'bytes 1-2/10', [VIDEO_LIBRARY_HEADER]: pack.library_id}});
  });
  t.after(() => f.host.closeVideoRelay());
  const inactive = await issueVideoCommand(f);
@@ -239,8 +242,9 @@ test('decoder command streams only frozen, currently authorized video members', 
 test('changing native profiles cancels a pending decoder range before returning bytes', {timeout: 5000}, async t => {
  const began = Promise.withResolvers();
  const upstream = Promise.withResolvers();
- const f = await videoFixture(t, async (url, {signal}) => {
+ const f = await videoFixture(t, async (url, {signal, method}) => {
   if (String(url).includes('/resolve')) return json({library_id: pack.library_id, media: resolvedVideos});
+  if (method === 'HEAD') return new Response(null, {headers: {[VIDEO_LIBRARY_HEADER]: pack.library_id}});
   began.resolve(signal);
   return upstream.promise;
  });
@@ -256,6 +260,15 @@ test('changing native profiles cancels a pending decoder range before returning 
  assert.equal((await pending).status, 410);
  assert.equal(signal.aborted, true);
  assert.equal((await fetch(urls[1])).status, 404);
+});
+
+test('the decoder does not publish a command for a Server that cannot bind the media response', async t => {
+ const f = await videoFixture(t, async url => String(url).includes('/resolve') ?
+  json({library_id: pack.library_id, media: resolvedVideos}) : new Response(null));
+ t.after(() => f.host.closeVideoRelay());
+ const request = f.request('videoprepare', {pack_id: pack.id, expected_revision: 1, decoder_handoff: true});
+ await assert.rejects(f.host.handle(request), /must confirm this library/);
+ await assert.rejects(fs.stat(path.join(f.runtimeDir, '.fanservice-video-command.' + request.nonce)), {code: 'ENOENT'});
 });
 
 test('native soundtrack accepts accents and rejects unsupported recording-bound maps before commands',async t=>{

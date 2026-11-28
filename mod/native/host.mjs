@@ -218,16 +218,28 @@ export class NativeCompanionHost {
  async publishVideoCommand(request, context, plan, authorization, assertCurrent) {
   if (!token(request.nonce)) throw Error('Invalid native video command identity.');
   // The v004 runtime ships the shared host without a video relay.
-  this.videoRelay ||= import('./video-relay.mjs').then(async ({NativeVideoRelay}) => {
+  const {NativeVideoRelay, VIDEO_LIBRARY_HEADER} = await import('./video-relay.mjs');
+  const probeUrl = new URL(plan.media[0].url, plan.origin);
+  const deadline = AbortSignal.timeout(this.timeoutMs);
+  const probe = await this.fetch(probeUrl, {
+   method: 'HEAD', redirect: 'error', headers: {[VIDEO_LIBRARY_HEADER]: plan.library_id},
+   signal: this.stopSignal ? AbortSignal.any([this.stopSignal, deadline]) : deadline,
+  });
+  if (!probe.ok || probe.redirected || (probe.url && probe.url !== probeUrl.href) ||
+      probe.headers.get(VIDEO_LIBRARY_HEADER) !== plan.library_id) {
+   throw Error('The configured Server must confirm this library on native video requests.');
+  }
+  this.videoRelay ||= (async () => {
    const relay = new NativeVideoRelay({fetch: this.fetch});
    await relay.listen();
    return relay;
-  }).catch(error => { this.videoRelay = undefined; throw error; });
+  })().catch(error => { this.videoRelay = undefined; throw error; });
   const relay = await this.videoRelay;
   await assertCurrent();
   const owner = videoProfile(context.state);
   const lease = relay.add({
    origin: plan.origin,
+   libraryId: plan.library_id,
    ids: plan.media.map(item => item.id),
    assertCurrent: async () => {
     if (this.videoLease?.id !== plan.session_id || this.stopSignal?.aborted) {
