@@ -1,7 +1,6 @@
 import {randomBytes} from 'node:crypto';
 import {createServer} from 'node:http';
 import {createReadStream} from 'node:fs';
-import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 
 const mediaHeaders = [
@@ -35,6 +34,28 @@ function fail(response, status) {
   else response.writeHead(status, {'cache-control': 'no-store'}).end();
 }
 
+async function* readLiveBody(body, controller, timeoutMs) {
+  const reader = body.getReader();
+  const {signal} = controller;
+  const cancel = () => { void reader.cancel(signal.reason).catch(() => {}); };
+  signal.addEventListener('abort', cancel, {once: true});
+  try {
+    while (!signal.aborted) {
+      // A slow consumer can pause the pipeline between reads. Only time a
+      // read that is actually waiting for data from the Server.
+      const timer = setTimeout(() => controller.abort(504), timeoutMs);
+      let chunk;
+      try { chunk = await reader.read(); }
+      finally { clearTimeout(timer); }
+      if (chunk.done || signal.aborted) return;
+      yield chunk.value;
+    }
+  } finally {
+    reader.releaseLock();
+    signal.removeEventListener('abort', cancel);
+  }
+}
+
 export class NativeVideoRelay {
   #server;
   #starting;
@@ -44,11 +65,14 @@ export class NativeVideoRelay {
   #fetch;
   #checkIntervalMs;
   #headerTimeoutMs;
+  #bodyIdleTimeoutMs;
 
-  constructor({fetch = globalThis.fetch, checkIntervalMs = 250, headerTimeoutMs = 15000} = {}) {
+  constructor({fetch = globalThis.fetch, checkIntervalMs = 250, headerTimeoutMs = 15000,
+    bodyIdleTimeoutMs = 15000} = {}) {
     this.#fetch = fetch;
     this.#checkIntervalMs = checkIntervalMs;
     this.#headerTimeoutMs = headerTimeoutMs;
+    this.#bodyIdleTimeoutMs = bodyIdleTimeoutMs;
   }
 
   async listen() {
@@ -240,7 +264,7 @@ export class NativeVideoRelay {
       }
       response.writeHead(upstream.status, {'cache-control': 'no-store'});
       if (request.method === 'HEAD' || !upstream.body) response.end();
-      else await pipeline(Readable.fromWeb(upstream.body), response, {signal});
+      else await pipeline(readLiveBody(upstream.body, controller, this.#bodyIdleTimeoutMs), response, {signal});
     } catch {
       if (!signal.aborted) fail(response, 502);
     } finally {

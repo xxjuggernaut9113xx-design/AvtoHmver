@@ -216,6 +216,34 @@ test('serves offline HEAD and suffix ranges but keeps legacy URLs live-only', as
   assert.equal(unsatisfiable.headers.get('content-range'), 'bytes */10');
 });
 
+test('closes a stalled Server body without mixing bytes and lets the next open recover', {timeout: 3000}, async t => {
+  let stalled = true;
+  const serverClosed = Promise.withResolvers();
+  const origin = await upstream(t, (req, res) => {
+    res.writeHead(206, {[VIDEO_LIBRARY_HEADER]: libraryId,
+      'content-range': 'bytes 0-7/8', 'content-length': '8'});
+    if (stalled) {
+      res.once('close', serverClosed.resolve);
+      res.write('0123');
+    } else res.end('01234567');
+  });
+  const snapshot = await snapshotFixture(t, 'abcdefgh');
+  const {url} = await setup(t, {bodyIdleTimeoutMs: 100}, origin, async () => {}, snapshot);
+  const [response] = await once(get(url + '/open/1', {headers: {range: 'bytes=0-'}}), 'response');
+  const chunks = [];
+  response.on('data', chunk => chunks.push(chunk));
+  await Promise.all([new Promise(resolve => response.once('close', resolve)), serverClosed.promise]);
+  assert.equal(response.statusCode, 206);
+  assert.equal(response.headers['x-fanservice-source'], 'live');
+  assert.equal(response.complete, false);
+  assert.equal(Buffer.concat(chunks).toString(), '0123');
+
+  stalled = false;
+  const recovered = await fetch(url + '/open/2', {headers: {range: 'bytes=0-'}});
+  assert.equal(recovered.headers.get('x-fanservice-source'), 'live');
+  assert.equal(await recovered.text(), '01234567');
+});
+
 for (const ending of ['revoke', 'stale', 'close']) {
   test('cancels an active local stream on ' + ending, {timeout: 3000}, async t => {
     let signal;
