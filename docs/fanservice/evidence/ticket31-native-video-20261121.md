@@ -266,3 +266,19 @@ Server exited.
 The test used a healthy loopback connection. Behavior and status while
 buffered video packets stall after a successful decoder open still need
 direct evidence.
+
+## Controlled packet stall in the shipped decoder
+
+The isolated Server fixture paused media ID 111 after 131,072 bytes
+for 1,300 ms. After opening the video and reading its first packet,
+the shipped avformat DLL read 300 additional packets. Its longest
+packet read took 1,306.9 ms. It subsequently sought to eight seconds
+and read the next packet. Both Server responses returned HTTP 206 with
+the expected library identity. Withdrawing the heartbeat prevented
+the next open, and the fixture listener closed.
+
+The game executable contains separate `AwaitingAsyncFrame` and
+`StreamedDecodeStall` diagnostics in its native playback tick. The
+decoder test established the post-open delay stimulus. It awaits a
+live renderer run to establish whether the game emits those diagnostics
+or exposes the stall to the player.
