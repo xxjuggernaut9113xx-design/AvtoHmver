@@ -48,9 +48,27 @@ async function directory(value){
  let cursor=path.resolve(value);for(;;){const stat=await fs.lstat(cursor);if(!stat.isDirectory()||stat.isSymbolicLink())throw Error('Native companion directories cannot contain links.');const parent=path.dirname(cursor);if(parent===cursor)break;cursor=parent;}return path.resolve(value);
 }
 async function readRegular(file,maximum){
- const before=await fs.lstat(file);if(!before.isFile()||before.isSymbolicLink()||before.nlink!==1||before.size>maximum)throw Error('IPC file is linked, non-regular or oversized.');
- const handle=await fs.open(file,constants.O_RDONLY|(constants.O_NOFOLLOW||0));try{const opened=await handle.stat();if(opened.ino!==before.ino||opened.dev!==before.dev||opened.nlink!==1||!opened.isFile())throw Error('IPC file changed while opening.');const bytes=Buffer.alloc(maximum+1);let size=0;while(size<bytes.length){const read=await handle.read(bytes,size,bytes.length-size,null);if(!read.bytesRead)break;size+=read.bytesRead;}if(size>maximum)throw Error('IPC file exceeds its limit.');return bytes.subarray(0,size).toString('utf8');}finally{await handle.close();}
+ const before=await fs.lstat(file);
+ if(!before.isFile()||before.isSymbolicLink()||before.nlink!==1||before.size>maximum)throw Error('IPC file is linked, non-regular or oversized.');
+ const handle=await fs.open(file,constants.O_RDONLY|(constants.O_NOFOLLOW||0));
+ try {
+  const opened=await handle.stat();
+  if(opened.nlink!==1||!opened.isFile())throw Error('Opened IPC file is linked or non-regular.');
+  if(opened.ino!==before.ino||opened.dev!==before.dev){
+   throw Object.assign(Error('IPC file was replaced while opening.'),{code:'FANSERVICE_IPC_REPLACED'});
+  }
+  const bytes=Buffer.alloc(maximum+1);
+  let size=0;
+  while(size<bytes.length){
+   const {bytesRead}=await handle.read(bytes,size,bytes.length-size,null);
+   if(!bytesRead)break;
+   size+=bytesRead;
+  }
+  if(size>maximum)throw Error('IPC file exceeds its limit.');
+  return bytes.subarray(0,size).toString('utf8');
+ } finally {await handle.close();}
 }
+function heartbeatReplacement(error){return error.code==='ENOENT'||error.code==='FANSERVICE_IPC_REPLACED';}
 async function atomicFile(directoryPath,name,contents,{replace=false}={}){
  await directory(directoryPath);const target=path.join(directoryPath,name),temporary=path.join(directoryPath,'.native-write-'+randomBytes(16).toString('hex'));let published=false;
  try{
@@ -124,22 +142,42 @@ export class NativeCompanionHost {
  }
  async reapVideo(){
   const lease=this.videoLease;
+  let waitingSession;
   if(lease) {
-   const current=await this.context().catch(error=>{
-    if(error.code==='ENOENT'&&this.now()-lease.lastSeen<=3)return undefined;
+   const current=await this.videoContext().catch(error=>{
+    if(heartbeatReplacement(error)&&this.now()-lease.lastSeen<=3)return undefined;
     return null;
    });
    if(current&&videoProfile(current.state)===lease.owner&&current.origin===lease.origin){
     lease.lastSeen=this.now();
-    if(current.state.video_session===lease.id)lease.activated=true;
+    if(current.state.video_session===lease.id){
+     lease.activated=true;
+     if(lease.isWaitingForServer())waitingSession=lease.id;
+    }
     else if(lease.activated)lease.revoke();
    }else if(current!==undefined)lease.revoke();
    if(lease.revoked)this.videoLease=undefined;
   }
+  await this.publishVideoWait(waitingSession);
   await this.releaseVideoPins();
+ }
+ async publishVideoWait(session){
+  const id=session||this.videoWaitSession;
+  if(!id)return;
+  const status=session?'waiting':'clear';
+  await atomicFile(this.runtimeDir,'.fanservice-video-status',`${id}\n${this.now()}\n${status}\n`,{replace:true});
+  this.videoWaitSession=session;
  }
  async serverOrigin(){return origin((await readRegular(path.join(this.runtimeDir,'server-origin.txt'),2048)).trim());}
  async context(){const state=heartbeat(JSON.parse(await readRegular(path.join(this.runtimeDir,'.fanservice-companion.state'),REPLY_LIMIT)),this.now(),this.buildId);return {state,identity:identity(state),origin:await this.serverOrigin(),started_at:this.now()};}
+ async videoContext(){
+  // The game replaces the heartbeat on the game thread. Retry an absent or
+  // replaced file before checking the newly read session and authorization.
+  for(let attempt=0;;attempt++){
+   try{return await this.context();}
+   catch(error){if(attempt===2||!heartbeatReplacement(error))throw error;await delay(15);}
+  }
+ }
  async assertCurrent(captured){if(this.stopSignal?.aborted)throw Error('Native companion is stopping; local data was retained.');if(this.now()-captured.started_at>600)throw Error('Native companion operation timed out; previous local data was retained.');if(captured.request_packet&&await readRegular(path.join(this.runtimeDir,'.fanservice-companion.request'),LIMIT)!==captured.request_packet)throw Error('Native request was cancelled or replaced.');const current=await this.context();if(current.identity!==captured.identity||current.origin!==captured.origin)throw Error('Native profile, menu or Server changed; stale work was discarded.');}
  async authorize(context,packId,{enabled=false,live=false}={}){
   const catalog=context.state.native_catalog;if(!object(catalog)||!Array.isArray(catalog.packs)||catalog.packs.length>10000)throw Error('Authoritative native catalog is unavailable.');
@@ -331,12 +369,7 @@ export class NativeCompanionHost {
     if (this.videoLease?.id !== plan.session_id || this.stopSignal?.aborted) {
      throw Error('The native video session has ended.');
     }
-    // Lua replaces its heartbeat with a rename. Allow for its brief absence.
-    const current = await this.context().catch(async error => {
-     if (error.code !== 'ENOENT') throw error;
-     await delay(15);
-     return this.context();
-    });
+    const current = await this.videoContext();
     if (current.state.video_session !== plan.session_id || videoProfile(current.state) !== owner ||
         current.origin !== plan.origin ||
         await this.authorize(current, plan.pack_id, {enabled: true, live: true}) !== authorization) {
@@ -356,7 +389,7 @@ export class NativeCompanionHost {
    // Publish the active lease before the command can be read by the game.
    const previous = this.videoLease;
    this.videoLease = {id:plan.session_id,owner,origin:plan.origin,activated:false,lastSeen:this.now(),
-    revoke:lease.revoke,get revoked(){return lease.revoked;}};
+    revoke:lease.revoke,isWaitingForServer:lease.isWaitingForServer,get revoked(){return lease.revoked;}};
    try {
     await atomicFile(this.runtimeDir, '.fanservice-video-command.' + request.nonce, packet);
    } catch (error) {
@@ -376,7 +409,10 @@ export class NativeCompanionHost {
   const relay = this.videoRelay;
   this.videoRelay = undefined;
   if (relay) await (await relay).close();
-  if(this.buildId===videoBuild)await this.releaseVideoPins();
+  if(this.buildId===videoBuild){
+   await this.publishVideoWait();
+   await this.releaseVideoPins();
+  }
  }
  async synchronize(request,context,store){
   const payload=request.payload,current=await store.read(),connection=await this.connection(store),connectionTag=digest(JSON.stringify(connection));if(connection.origin!==context.origin)throw Error('Sync connection belongs to another Server; explicitly configure it for this Server.');

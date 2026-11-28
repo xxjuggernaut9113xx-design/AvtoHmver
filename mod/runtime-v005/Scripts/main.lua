@@ -135,9 +135,17 @@ local function placeEntry(inPanel)
 end
 local profileChanged = false
 local video, videoKey, videoSequence, leftMenu, lastVideoState, videoHud = nil, nil, 0, false, nil, nil
+local videoNotice, videoNoticeFailed
+local function removeVideoNotice()
+    local previous = videoNotice
+    videoNotice = nil
+    if valid(previous) then previous:RemoveFromParent() end
+end
 local function stopVideo()
     videoKey, leftMenu, lastVideoState, videoHud = nil, false, nil, nil
     if video then video:clear() end
+    videoNoticeFailed = nil
+    pcall(removeVideoNotice)
 end
 local broker = Companion.new({directory=directory, quote=quote, prepareVideo=function(command, nonce, revision, commandEpoch)
     assert(video and signature, 'Native video decoder is unavailable.')
@@ -337,7 +345,38 @@ local function pollVideoHud(allowed, store, profile, identity)
     if videoHud and videoHud ~= address then stopVideo(); return end
     if not address then return end
     if not videoKey then startVideo(store, profile, identity) end
-    if videoKey then videoHud = address end
+    if videoKey then videoHud = address; return hud end
+end
+local function updateVideoNotice(hud)
+    local ok, value = pcall(read, '.fanservice-video-status', 256)
+    if not hud or not ok or not video:waitingForServer(value, os.time()) then
+        if videoNotice then log('Native Server video wait cleared.') end
+        removeVideoNotice()
+        return
+    end
+    if videoNotice or videoNoticeFailed then return end
+    local tree = hud.WidgetTree
+    local root = valid(tree) and tree.RootWidget
+    assert(valid(root) and root:GetClass():GetFullName() == 'Class /Script/UMG.CanvasPanel', 'Gameplay HUD canvas unavailable.')
+    local factory = StaticFindObject('/Script/Engine.Default__GameplayStatics')
+    local class = StaticFindObject('/Script/UMG.TextBlock')
+    local textLibrary = StaticFindObject('/Script/Engine.Default__KismetTextLibrary')
+    assert(valid(factory) and valid(class) and valid(textLibrary), 'Gameplay text widget unavailable.')
+    local label = factory:SpawnObject(class, tree)
+    assert(valid(label), 'Gameplay text widget could not be constructed.')
+    videoNotice = label
+    label:SetText(textLibrary:Conv_StringToText('Waiting for Server video…'))
+    label:SetShadowOffset({X=1,Y=1})
+    label:SetShadowColorAndOpacity({R=0,G=0,B=0,A=1})
+    label:SetVisibility(3)
+    local slot = root:AddChildToCanvas(label)
+    assert(valid(slot), 'Gameplay HUD rejected the video notice.')
+    slot:SetAnchors({Minimum={X=0.5,Y=0},Maximum={X=0.5,Y=0}})
+    slot:SetAlignment({X=0.5,Y=0})
+    slot:SetPosition({X=0,Y=28})
+    slot:SetAutoSize(true)
+    slot:SetZOrder(205)
+    log('Native Server video wait displayed.')
 end
 LoopInGameThreadWithDelay(500, function()
     local ok, problem = pcall(function()
@@ -367,12 +406,18 @@ LoopInGameThreadWithDelay(500, function()
             failedMenu = nil
         end
         if entry then pollEntry(); pollPanel(store) end
-        pollVideoHud(allowed, store, profile, identity)
+        local hud = pollVideoHud(allowed, store, profile, identity)
         local activeVideo = video and video:update(identity, videoKey)
         broker:update(profile, catalog(store), generation, epoch, activeVideo)
         if activeVideo then
             local state = video:status()
             if state ~= lastVideoState then log('Native video decoder: ' .. tostring(state)); lastVideoState = state end
+            local noticeOk, noticeProblem = pcall(updateVideoNotice, hud)
+            if not noticeOk and not videoNoticeFailed then
+                videoNoticeFailed = true
+                pcall(removeVideoNotice)
+                log('Native Server video notice unavailable: ' .. tostring(noticeProblem))
+            end
         end
         lastFailure = nil
     end)

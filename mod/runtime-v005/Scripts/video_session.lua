@@ -102,6 +102,12 @@ function Video.new(env)
     end
     function self:clear() revoke() end
     function self:hasPending() return pending ~= nil end
+    function self:waitingForServer(value, now)
+        if not active or type(value) ~= 'string' then return false end
+        local id, time = value:match('^(native%-video%-[%d%-]+)\n(%d+)\nwaiting\n$')
+        time = tonumber(time)
+        return id == active.session_id and time ~= nil and time <= now and now - time <= 2
+    end
     function self:status() return env.status() end
     return self
 end

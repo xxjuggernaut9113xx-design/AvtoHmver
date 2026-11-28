@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
+import {setTimeout as delay} from 'node:timers/promises';
 import {NativeCompanionHost} from './host.mjs';
 import {nativeBuildConfig,DEFAULT_NATIVE_BUILD} from './game-identity.mjs';
 import {sealConnection} from './sealed-test.mjs';
@@ -297,6 +298,55 @@ test('changing native profiles cancels a pending decoder range before returning 
  assert.equal((await pending).status, 410);
  assert.equal(signal.aborted, true);
  assert.equal((await fetch(urls[1])).status, 404);
+});
+
+test('a heartbeat replaced during an open is checked again without losing its lease', async t => {
+ const f = await videoFixture(t, async (url, {method}) => {
+  if (String(url).includes('/resolve')) return json({library_id: pack.library_id, media: resolvedVideos});
+  return new Response(method === 'HEAD' ? null : 'live', {headers: {[VIDEO_LIBRARY_HEADER]: pack.library_id}});
+ });
+ t.after(() => f.host.closeVideoRelay());
+ const {plan, urls} = await issueVideoCommand(f);
+ f.state.video_session = plan.session_id;
+ await f.pulse();
+ const context = f.host.context.bind(f.host);
+ let replacements = 1;
+ f.host.context = async () => {
+  if (replacements-- > 0) throw Object.assign(Error('Fixture heartbeat was replaced.'), {code: 'FANSERVICE_IPC_REPLACED'});
+  return context();
+ };
+ assert.equal(await (await fetch(urls[0] + '/open/1')).text(), 'live');
+ f.state.save_address = '303';
+ await f.pulse();
+ assert.equal((await fetch(urls[0] + '/open/2')).status, 410);
+});
+
+test('the gameplay heartbeat publishes and clears a confirmed Server wait', {timeout: 5000}, async t => {
+ let finish;
+ const f = await videoFixture(t, async (url, {method}) => {
+  if (String(url).includes('/resolve')) return json({library_id: pack.library_id, media: resolvedVideos});
+  const headers = {[VIDEO_LIBRARY_HEADER]: pack.library_id};
+  if (method === 'HEAD') return new Response(null, {headers});
+  const body = new ReadableStream({start(controller) {
+   controller.enqueue(Buffer.from('part '));
+   finish = () => { controller.enqueue(Buffer.from('done')); controller.close(); };
+  }});
+  return new Response(body, {headers});
+ });
+ t.after(() => f.host.closeVideoRelay());
+ const {plan, urls} = await issueVideoCommand(f);
+ const status = path.join(f.runtimeDir, '.fanservice-video-status');
+ f.state.video_session = plan.session_id;
+ await f.pulse();
+ const response = await fetch(urls[0] + '/open/1');
+ const body = response.text();
+ await delay(800);
+ await f.host.reapVideo();
+ assert.equal(await fs.readFile(status, 'utf8'), `${plan.session_id}\n1000\nwaiting\n`);
+ finish();
+ assert.equal(await body, 'part done');
+ await f.host.reapVideo();
+ assert.equal(await fs.readFile(status, 'utf8'), `${plan.session_id}\n1000\nclear\n`);
 });
 
 test('the decoder does not publish a command for a Server that cannot bind the media response', async t => {

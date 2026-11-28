@@ -34,7 +34,7 @@ function fail(response, status) {
   else response.writeHead(status, {'cache-control': 'no-store'}).end();
 }
 
-async function* readLiveBody(body, controller, timeoutMs) {
+async function* readLiveBody(body, controller, timeoutMs, setWaiting) {
   const reader = body.getReader();
   const {signal} = controller;
   const cancel = () => { void reader.cancel(signal.reason).catch(() => {}); };
@@ -45,8 +45,9 @@ async function* readLiveBody(body, controller, timeoutMs) {
       // read that is actually waiting for data from the Server.
       const timer = setTimeout(() => controller.abort(504), timeoutMs);
       let chunk;
+      setWaiting(true);
       try { chunk = await reader.read(); }
-      finally { clearTimeout(timer); }
+      finally { clearTimeout(timer); setWaiting(false); }
       if (chunk.done || signal.aborted) return;
       yield chunk.value;
     }
@@ -66,13 +67,15 @@ export class NativeVideoRelay {
   #checkIntervalMs;
   #headerTimeoutMs;
   #bodyIdleTimeoutMs;
+  #waitNoticeMs;
 
   constructor({fetch = globalThis.fetch, checkIntervalMs = 250, headerTimeoutMs = 15000,
-    bodyIdleTimeoutMs = 15000} = {}) {
+    bodyIdleTimeoutMs = 15000, waitNoticeMs = 750} = {}) {
     this.#fetch = fetch;
     this.#checkIntervalMs = checkIntervalMs;
     this.#headerTimeoutMs = headerTimeoutMs;
     this.#bodyIdleTimeoutMs = bodyIdleTimeoutMs;
+    this.#waitNoticeMs = waitNoticeMs;
   }
 
   async listen() {
@@ -114,6 +117,7 @@ export class NativeVideoRelay {
     const lease = {
       allowed, origin, libraryId, assertCurrent, pendingGuard: undefined, operations: new Set(),
       revoked: false, monitor: undefined, snapshot, openSelections: new Map(), openHighWater: 0,
+      upstreamWaits: new Map(),
       revoke: () => {
         lease.revoked = true;
         this.#leases.delete(token);
@@ -123,7 +127,12 @@ export class NativeVideoRelay {
     };
     this.#leases.set(token, lease);
     const urls = new Map([...allowed].map(id => [id, this.#origin + '/' + token + '/' + id]));
-    return {urls, revoke: lease.revoke, get revoked() { return lease.revoked; }};
+    return {urls, revoke: lease.revoke, get revoked() { return lease.revoked; },
+      isWaitingForServer: () => {
+        const now = performance.now();
+        return !lease.revoked && [...lease.upstreamWaits.values()].some(start => now - start >= this.#waitNoticeMs);
+      },
+    };
   }
 
   #check(lease) {
@@ -163,8 +172,13 @@ export class NativeVideoRelay {
     const controller = new AbortController();
     const {signal} = controller;
     let timer;
+    const setWaiting = waiting => {
+      if (waiting && request.method === 'GET' && !signal.aborted) lease.upstreamWaits.set(controller, performance.now());
+      else lease.upstreamWaits.delete(controller);
+    };
     const release = () => {
       clearTimeout(timer);
+      setWaiting(false);
       lease.operations.delete(controller);
       if (!lease.operations.size) {
         clearInterval(lease.monitor);
@@ -218,15 +232,17 @@ export class NativeVideoRelay {
       if (selection) signal.addEventListener('abort', cancelFetch, {once: true});
       try {
         timer = setTimeout(() => fetchController.abort(504), this.#headerTimeoutMs);
+        setWaiting(true);
         upstream = await this.#fetch(url, {method: request.method, headers, redirect: 'error', signal: fetchController.signal});
-        clearTimeout(timer);
         outage = upstream.status === 404 || upstream.status >= 500 && upstream.status <= 599;
       } catch (error) {
-        clearTimeout(timer);
         const code = error?.cause?.code ?? error?.code;
         outage = fetchController.signal.reason === 504 ||
           ['ECONNREFUSED', 'ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT'].includes(code);
         if (!outage) throw error;
+      } finally {
+        clearTimeout(timer);
+        setWaiting(false);
       }
       const upstreamLibrary = upstream?.headers.get(VIDEO_LIBRARY_HEADER);
       if (upstream?.status === 412 || upstreamLibrary != null && upstreamLibrary !== lease.libraryId) {
@@ -265,7 +281,7 @@ export class NativeVideoRelay {
       }
       response.writeHead(upstream.status, {'cache-control': 'no-store'});
       if (request.method === 'HEAD' || !upstream.body) response.end();
-      else await pipeline(readLiveBody(upstream.body, controller, this.#bodyIdleTimeoutMs), response, {signal});
+      else await pipeline(readLiveBody(upstream.body, controller, this.#bodyIdleTimeoutMs, setWaiting), response, {signal});
     } catch {
       if (!signal.aborted) fail(response, 502);
     } finally {
