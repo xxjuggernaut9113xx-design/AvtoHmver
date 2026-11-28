@@ -299,3 +299,25 @@ entries, and sampled gameplay showed no buffering indicator. This
 establishes recovery from the injected network delay. It does not
 establish that the renderer ran out of ready frames or reported that
 condition to the player.
+
+## Player-visible Server wait and recovery
+
+The installed `3cef2126` runtime displayed “Waiting for Server video…”
+in the original Classic Easy HUD during a held response. The companion
+held reads on neutral media ID 111 for 6,500 ms. In the first measured
+cycle, the game logged the visible notice at 22:34:21.581 UTC, the
+response resumed at 22:34:25.931, and the game cleared the notice at
+22:34:26.167. A second wait also appeared and cleared. The original
+game continued showing neutral video, with 20 successful Server range
+responses across the two prepared IDs. The fixture watchdog ended this
+short run. The game, companion and Server closed, and the final notice
+record was clear. The earlier normal Return to Menu run verified clearing
+the active session marker.
+
+The notice reports that an authorized decoder request is waiting for
+Server bytes. The running game can still show frames it already has.
+The companion test cleared the status on resumed data. The Lua test
+rejected expired, future-dated, and other-session status records. The
+live Server harness rejected a withdrawn session, and the host regression
+test retried a heartbeat replacement while revoking a genuine profile
+change. All 109 native tests passed.
