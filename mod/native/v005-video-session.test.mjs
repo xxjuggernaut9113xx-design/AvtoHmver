@@ -22,10 +22,12 @@ local v = Video.new({decode=function(s) return s:gsub('%%20',' ') end,
   clear=function() cleared=cleared+1 end, status=function() return 'ready' end})
 local command='FANSERVICE_VIDEO_1\\n11\\n3\\n1-3\\nnative-video-11\\nC:/Game/CockHero/Extracted/fanservice-pack/media/A%20.mp4\\thttp://127.0.0.1:8123/'..string.rep('a',48)..'/1'
 assert(v:prepare(command,'11',3,'1-3','profile'))
+assert(v:hasPending())
 assert(v:activate()==nil and calls==0)
 assert(v:update('profile',nil)==nil)
 assert(v:update('profile','level-1')=='native-video-11' and calls==0)
 assert(v:activate()=='native-video-11' and calls==1)
+assert(not v:hasPending())
 assert(armed['native-video-11']['C:/Game/CockHero/Extracted/fanservice-pack/media/A .mp4'])
 assert(v:update('profile','level-1')=='native-video-11')
 assert(v:update('profile','level-2')==nil and cleared==1)
@@ -42,25 +44,31 @@ assert(calls==1)
  runLua('package.preload["video_session"]=function()\n'+module+'\nend\n'+suite);
 });
 
-test('the original progression hooks publish a verified same-profile session before arming', () => {
+test('the progression hook and original gameplay HUD publish the same-profile session before arming', () => {
  const source=readFileSync(new URL('../runtime-v005/Scripts/main.lua',import.meta.url),'utf8');
  const wiring=source.slice(source.indexOf('local function setupVideo()'),source.indexOf('local videoSetup'));
+ const gameplay=source.slice(source.indexOf('local function startVideo('),source.indexOf('LoopInGameThreadWithDelay(500'));
  runLua(`
 local hooks, events = {}, {}
-local video, videoKey, videoSequence = nil, nil, 0
+local video, videoKey, videoSequence, videoHud = nil, nil, 0, nil
 local directory, signature, profileChanged, generation, epoch = '.', 'profile', false, 3, '10-3'
 local function log() end
 local manager = {GetAddress=function() return 100 end}
 local foreign = {GetAddress=function() return 200 end}
+local pending, inViewport = true, false
+local hud = {GetAddress=function() return 300 end, IsInViewport=function() return inViewport end}
 local function valid(value) return value ~= nil end
-local function FindFirstOf() return {ProgressionManager=manager} end
+local function FindFirstOf(class)
+ if class == 'BP_GlobalManager_C' then return {UIManager=hud} end
+ return {ProgressionManager=manager}
+end
 local function context() return 'store','current-profile','profile' end
 local function catalog() return 'catalog' end
 local broker = {update=function(_,_,_,_,_,id) events[#events+1]=id or 'heartbeat cleared' end}
 local function RegisterHook(path, callback) hooks[path]=callback end
 local Companion = {decode=function(v) return v end}
 local function stopVideo()
- videoKey=nil
+ videoKey, videoHud=nil,nil
  if video then video:clear() end
 end
 package.loadlib=function()
@@ -73,12 +81,14 @@ end
 dofile=function()
  return {new=function()
   return {
-   update=function(_,identity,key) assert(identity=='profile' and key=='1');return 'native-video-123' end,
-   activate=function() events[#events+1]='armed';return 'native-video-123' end,
-   clear=function() events[#events+1]='clear decoder' end,
+   hasPending=function() return pending end,
+   update=function(_,identity,key) assert(identity=='profile' and key==tostring(videoSequence));return 'native-video-123' end,
+   activate=function() events[#events+1]='armed';pending=false;return 'native-video-123' end,
+   clear=function() events[#events+1]='clear decoder';pending=false end,
   }
  end}
 end
+${gameplay}
 ${wiring}
 setupVideo()
 local start=assert(hooks['/Script/CockHero.ProgressionManager:StartNewSession'])
@@ -91,5 +101,18 @@ finish({get=function() return foreign end})
 assert(#events==2 and videoKey=='1')
 finish({get=function() return manager end})
 assert(events[3]=='clear decoder' and events[4]=='heartbeat cleared' and videoKey==nil)
+pending=true
+pollVideoHud(false, context())
+assert(#events==4 and videoKey==nil)
+inViewport=true
+pollVideoHud(true, context())
+assert(#events==4 and videoKey==nil)
+pollVideoHud(false, context())
+assert(events[5]=='native-video-123' and events[6]=='armed' and videoKey=='2' and videoHud==300)
+start({get=function() return manager end})
+assert(#events==6 and videoKey=='2')
+inViewport=false
+pollVideoHud(false, context())
+assert(events[7]=='clear decoder' and videoKey==nil and videoHud==nil)
 `);
 });

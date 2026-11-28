@@ -134,9 +134,9 @@ local function placeEntry(inPanel)
     entry:LoadURL(entryURL, '', false)
 end
 local profileChanged = false
-local video, videoKey, videoSequence, leftMenu, lastVideoState = nil, nil, 0, false, nil
+local video, videoKey, videoSequence, leftMenu, lastVideoState, videoHud = nil, nil, 0, false, nil, nil
 local function stopVideo()
-    videoKey, leftMenu, lastVideoState = nil, false, nil
+    videoKey, leftMenu, lastVideoState, videoHud = nil, false, nil, nil
     if video then video:clear() end
 end
 local broker = Companion.new({directory=directory, quote=quote, prepareVideo=function(command, nonce, revision, commandEpoch)
@@ -315,6 +315,30 @@ local function pollPanel(store)
     end)
     if not ok then reply('{"ok":false,"error":' .. quote(tostring(problem)) .. '}') end
 end
+local function startVideo(store, profile, identity)
+    if not video or videoKey or not video:hasPending() then return end
+    if profileChanged or signature ~= identity then stopVideo(); return end
+    videoSequence = videoSequence + 1
+    local key = tostring(videoSequence)
+    local candidate = video:update(identity, key)
+    if not candidate then stopVideo(); return end
+    -- The companion must see the session before any decoder worker can open a URL.
+    broker:update(profile, catalog(store), generation, epoch, candidate)
+    if video:activate() then videoKey = key
+    else broker:update(profile, catalog(store), generation, epoch) end
+end
+local function pollVideoHud(allowed, store, profile, identity)
+    if not video or (not videoKey and not video:hasPending()) or allowed then return end
+    -- The original gameplay graph adds this owned widget after StartNewSession.
+    -- The native call can bypass the reflected progression callback.
+    local manager = FindFirstOf('BP_GlobalManager_C')
+    local hud = valid(manager) and manager.UIManager
+    local address = valid(hud) and hud:IsInViewport() == true and hud:GetAddress() or nil
+    if videoHud and videoHud ~= address then stopVideo(); return end
+    if not address then return end
+    if not videoKey then startVideo(store, profile, identity) end
+    if videoKey then videoHud = address end
+end
 LoopInGameThreadWithDelay(500, function()
     local ok, problem = pcall(function()
         local store, profile, identity = context()
@@ -343,6 +367,7 @@ LoopInGameThreadWithDelay(500, function()
             failedMenu = nil
         end
         if entry then pollEntry(); pollPanel(store) end
+        pollVideoHud(allowed, store, profile, identity)
         local activeVideo = video and video:update(identity, videoKey)
         broker:update(profile, catalog(store), generation, epoch, activeVideo)
         if activeVideo then
@@ -386,15 +411,7 @@ local function setupVideo()
         if video ~= session then return end
         local ok, problem = pcall(function()
             if not currentProgression(parameter) then return end
-            local store, profile, identity = context()
-            if profileChanged or signature ~= identity then stopVideo(); return end
-            videoSequence = videoSequence + 1
-            local key = tostring(videoSequence)
-            local candidate = video:update(identity, key)
-            if not candidate then stopVideo(); return end
-            -- The companion must see the session before any decoder worker can open a URL.
-            broker:update(profile, catalog(store), generation, epoch, candidate)
-            if video:activate() then videoKey = key end
+            startVideo(context())
         end)
         if not ok then stopVideo(); log('Native video session could not start: ' .. tostring(problem)) end
     end

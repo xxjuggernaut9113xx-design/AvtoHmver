@@ -101,6 +101,7 @@ function Video.new(env)
         return active.session_id
     end
     function self:clear() revoke() end
+    function self:hasPending() return pending ~= nil end
     function self:status() return env.status() end
     return self
 end
