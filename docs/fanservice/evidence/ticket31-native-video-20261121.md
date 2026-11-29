@@ -386,3 +386,19 @@ The fixture deadline ended the run before the Finish objective. The game,
 companion and Server exited. The video snapshot and reconnect checks
 passed in gameplay. The reconnect notice on the displayed transition,
 original default pack substitution and image rerouting remain open.
+
+With the retry fix, the shipped avformat harness opened, read, sought to
+eight seconds, and read again from each of the three sources in order
+using the rebuilt Server. Withdrawing the session rejected the next
+range, and both listeners closed. A game-closed upgrade of the same
+played fixture replaced only `Native/video-relay.mjs` and
+`Scripts/native-controls.js`, preserving the six checked save, profile,
+receipt, and HUD state files.
+
+In the exact executable, the `NativeWarmPromotion` and
+`NativeDirectOpen` labels are chosen before the native open helper runs.
+The successful helper branch publishes transition context through
+preferred VA `0x148286860`. It establishes that the game controller
+accepted a transition. A rendered media change still needs an image
+application or video frame signal. The relay's range chronology alone
+cannot establish when the displayed content changed.
