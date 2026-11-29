@@ -178,6 +178,16 @@ seconds. It never reached `adb install` or gameplay. The emulator and
 its dedicated ADB server exited. Installed acceptance for the rebuilt
 APK remains open.
 
+On 2026-11-29, a disposable API 35 retry with a 420-second boot
+budget reached the package manager and installed the rebuilt debug
+APK. The pulled installed APK matched `37746e786fdd28eb1ea36383eecbda3b77d391e49de6d9ccd79bc391789bf5d5`.
+The app opened its local Library and started Classic with a neutral
+image and video. The session reached 100 strokes and enabled Finish.
+After a 1.3-second Enter hold sent through WebView DevTools, the check
+timed out waiting for a finished win. Settlement and progression
+persistence remain open for this artifact. The emulator and its
+dedicated ADB server exited.
+
 ## Windows Host build
 
 `cargo build --offline --locked --release -p avtohmver-desktop --bin AvtoHmver`
