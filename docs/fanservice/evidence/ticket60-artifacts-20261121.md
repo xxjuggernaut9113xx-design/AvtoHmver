@@ -324,15 +324,24 @@ still identify the earlier build.
 
 The earlier [iPhone 17 Pro record](iphone17pro-manual-20261109.json)
 documents physical Safari playback, rotation, same-file return, and
-hold-to-Finish. The phone's served asset identity was unrecorded.
-The workspace then used `2916c3e`, and 22 files under `static/` differ
-between that commit and this artifact's source.
+hold-to-Finish. It records a checksum for an earlier resume-fix
+`play.js`, but that checksum differs from the file in the stated
+`8e4aef3a` commit. The later hold-to-Finish observation records workspace
+commit `2916c3e` without instrumenting Safari's loaded assets. Twenty-two
+files under `static/` differ between that later commit and the rebuilt
+source `10582159`. The record does not identify the current served
+artifact on the phone.
 
 The [earlier Android upgrade record](ticket57-android-upgrade-164a5743-20261109.json)
 used an API 35 emulator and a debug APK from `164a5743`. Its APK hash
 differs from the debug APK above. A physical-device run with the current
 iPhone Web assets and a physical same-signer Android upgrade with
 retained data still need acceptance.
+
+GitHub closed #58 and #59. The retained #58 record supplies the physical
+observations above. The retained #59 upgrade record identifies an
+emulator and debug APK. Neither record supplies current physical-device
+acceptance for this release gate.
 
 ## Installed Android debug artifact
 
