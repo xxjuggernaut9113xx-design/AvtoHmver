@@ -181,6 +181,22 @@ test('admits parallel decoder opens that arrive out of order and rejects expired
   assert.equal((await fetch(first + '/open/4')).status, 410);
 });
 
+test('uses the snapshot when the Server disconnects before headers', async t => {
+  const origin = await upstream(t, req => req.socket.destroy());
+  const {url} = await setup(t, {}, origin, undefined, await snapshotFixture(t));
+  const response = await fetch(url + '/open/1');
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), 'offline-video');
+});
+
+test('does not use the snapshot on a TLS identity error', async t => {
+  const {url} = await setup(t, {fetch: async () => {
+    const cause = Object.assign(new Error('wrong certificate'), {code: 'ERR_TLS_CERT_ALTNAME_INVALID'});
+    throw new TypeError('fetch failed', {cause});
+  }}, 'https://example.invalid', undefined, await snapshotFixture(t));
+  assert.equal((await fetch(url + '/open/1')).status, 502);
+});
+
 test('pins an offline snapshot for one open and retries live on the next open', async t => {
   let available = false;
   let calls = 0;

@@ -9,6 +9,10 @@ const mediaHeaders = [
 ];
 const maxLeaseRequests = 16;
 const maxOpenSelections = 256;
+const outageCodes = new Set([
+  'ECONNREFUSED', 'ECONNRESET', 'EPIPE', 'EHOSTUNREACH', 'ENETUNREACH',
+  'ETIMEDOUT', 'EAI_AGAIN', 'ENOTFOUND', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET',
+]);
 export const VIDEO_LIBRARY_HEADER = 'x-avtohmver-library-id';
 
 function streamOrigin(value) {
@@ -238,8 +242,7 @@ export class NativeVideoRelay {
         outage = upstream.status === 404 || upstream.status >= 500 && upstream.status <= 599;
       } catch (error) {
         const code = error?.cause?.code ?? error?.code;
-        outage = fetchController.signal.reason === 504 ||
-          ['ECONNREFUSED', 'ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT'].includes(code);
+        outage = fetchController.signal.reason === 504 || outageCodes.has(code);
         if (!outage) throw error;
       } finally {
         clearTimeout(timer);
