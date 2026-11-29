@@ -252,6 +252,18 @@ restored `Playing` and advanced to 14.208333 seconds. The fixture timed
 out while configuring the timed-session run, before it started. The
 Host process and its window closed.
 
+A follow-up on 2026-11-29 ran the exact rebuilt Host binary directly
+from its staged directory against the disposable library. Through the
+native GOON controls, a Progressive session started with 60 seconds and
+rating-matched media enabled. The session named `Distinct still.png`
+and reached `Completed · cooldown (9s) · 84 BPM · 01:00 active` after
+continuing through the native checkpoint. The UI reported that GOON
+media stopped. File → Quit closed the window and returned exit code 0.
+A read-only SQLite query confirmed exactly one additional
+`native-session-v1` row with `duration_s=60`, `item_count=9`, and
+`ended_state=completed`. This run verifies the rebuilt Host session
+runtime. Installed lifecycle evidence is tracked below.
+
 The rebuilt current-user Viewer installer placed the exact Viewer
 binary verified above. Viewer validated the rebuilt Server on the same
 computer's Tailnet address and streamed the 40.083-second neutral clip.
