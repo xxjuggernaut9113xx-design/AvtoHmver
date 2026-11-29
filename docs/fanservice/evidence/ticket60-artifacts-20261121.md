@@ -155,6 +155,23 @@ generated Cordova files matched the debug APK. `apksigner verify` confirmed
 the release APK had no valid signature. Release signing and
 physical-device acceptance remain open.
 
+The Android rebuild used a clean archive of `10582159`, `npm ci --offline`,
+`node prepare-web.mjs`, `npx cap sync android`, and the cached SDK and
+Gradle dependencies. Both `:app:assembleDebug` and `:app:assembleRelease`
+passed with `--no-daemon --max-workers=1`. Both APKs identify
+`org.fanservice.viewer`, version `0.3.11` (code `311`), min SDK 24, and
+target SDK 36. `zipalign -c -v 4` passed for both. All 120 staged Web
+assets matched both APKs byte for byte, with the same sorted manifest
+SHA-256 `f72c942d9ce7dfd57f52e1d1973c247980d14b87708e6aa01741e2c1a9c96b0f`.
+
+- Debug APK SHA-256 `37746e786fdd28eb1ea36383eecbda3b77d391e49de6d9ccd79bc391789bf5d5`
+- Unsigned release APK SHA-256 `14db897b60c19b7ef3c79648726c183c635f6096074f0eb3fd458539ff13d5d9`
+
+The debug signature passed APK Signature Scheme v2, with certificate
+SHA-256 `60b891b9af05e07549b69fd7f1f114774366a86e338555b869f68f6a3b40c7ac`.
+`apksigner` confirmed the release APK has no signature. Neither rebuilt
+APK was installed in this artifact verification.
+
 ## Windows Host build
 
 `cargo build --offline --locked --release -p avtohmver-desktop --bin AvtoHmver`
