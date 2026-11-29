@@ -39,3 +39,13 @@ Server exited, and the disposable settings and data were removed.
 
 This verifies failure reporting. Labeled and neutral clip accuracy
 still needs representative ground truth across all 17 classes.
+
+## Official checkpoint and offline admin controls
+
+At `eab9446b`, all 11 `phar::tests` passed on Windows, including the
+opt-in test against the retained 970,440,477-byte official RGB checkpoint.
+The test verified the measured checkpoint pin and exercised cancellation,
+offline install and repair through the admin handlers, self-test, and
+disable while retaining the checkpoint. Strict Clippy passed for the
+workspace and all targets. This extends the runtime and admin evidence.
+The labeled-clip criterion still needs locally held ground truth.
