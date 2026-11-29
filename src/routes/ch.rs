@@ -160,13 +160,12 @@ pub async fn get_playlist(
     let mut filters = String::new();
     for (tags, exclude) in [(&require_tags, false), (&exclude_tags, true)] {
         for tag in tags {
-            let predicate =
-                crate::routes::media::tag_predicate(
-                    tag,
-                    &group_effective_tags,
-                    &stored_tags,
-                    &mut params,
-                );
+            let predicate = crate::routes::media::tag_predicate(
+                tag,
+                &group_effective_tags,
+                &stored_tags,
+                &mut params,
+            );
             filters.push_str(&format!(
                 " AND {}{predicate}",
                 if exclude { "NOT " } else { "" }

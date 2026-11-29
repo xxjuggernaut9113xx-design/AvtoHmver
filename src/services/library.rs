@@ -161,10 +161,7 @@ pub async fn list(state: &AppState, q: MediaQuery) -> Result<MediaPage, LibraryE
 
     // Get group effective tags — read from cache or rebuild
     let group_effective_tags = effective_tags(state).await?;
-    let needs_tag_catalog = q
-        .tag
-        .as_deref()
-        .is_some_and(|tag| !tag.trim().is_empty())
+    let needs_tag_catalog = q.tag.as_deref().is_some_and(|tag| !tag.trim().is_empty())
         || [&q.tags, &q.any_tags, &q.exclude_tags]
             .into_iter()
             .flatten()
@@ -563,9 +560,7 @@ pub fn tag_predicate(
     format!("(EXISTS(SELECT 1 FROM media_tags mt WHERE mt.media_id=m.id AND mt.tag_id IN (SELECT value FROM json_each(?{t}))) OR s.group_id IN (SELECT value FROM json_each(?{g})))")
 }
 
-pub fn tag_catalog(
-    conn: &rusqlite::Connection,
-) -> rusqlite::Result<Vec<(i64, String)>> {
+pub fn tag_catalog(conn: &rusqlite::Connection) -> rusqlite::Result<Vec<(i64, String)>> {
     let mut statement = conn.prepare("SELECT id, name FROM tags")?;
     let tags = statement
         .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
