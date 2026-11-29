@@ -246,6 +246,25 @@ each extracted executable matched its rebuild checksum. Authenticode
 reported the two binaries and four installers as unsigned. Installed
 lifecycle and session results below used the earlier builds.
 
+On 2026-11-29, the rebuilt Host used the disposable native library and
+played `Parity video 0.mp4`. The local player rendered the neutral video,
+showed `Paused`, and held at 7.833333 seconds after settling. Resume
+restored `Playing` and advanced to 14.208333 seconds. The fixture timed
+out while configuring the timed-session run, before it started. The
+Host process and its window closed.
+
+The rebuilt current-user Viewer installer placed the exact Viewer
+binary verified above. Viewer validated the rebuilt Server on the same
+computer's Tailnet address and streamed the 40.083-second neutral clip.
+Pause showed `Paused` and held at 30.416668 seconds. The −10s control
+sought to 20.416668 seconds while paused. Resume played to `Finished` at
+40.083332 seconds. Closing the window left the process alive, so the
+fixture stopped its owned Viewer process. The standard uninstaller
+removed the binary and registration and preserved the saved Server
+identity. The fixture preference was archived and removed from the
+active profile. Its Server stopped and the listener closed. Physical
+second-device playback and version-to-version upgrade remain open.
+
 On 2026-11-22, the source archive's
 `packaging/windows/smoke-desktop-installers.ps1` passed against the exact
 current-user Host and Viewer installers above. The stock installers
