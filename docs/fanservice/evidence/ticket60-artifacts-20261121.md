@@ -39,6 +39,16 @@ synthetic save, profile, and retained protocol files kept their original
 SHA-256 hashes. The installer retained its disabled manifest for the
 protocol files it preserved. This lifecycle check did not run the game.
 
+The same isolated fixture passed a new lifecycle check from `8b41b05d`
+to `e69657bf38783aac2320169b66b6d08836980768`. It installed 17 baseline
+files and upgraded to 20 managed files, with nine new or changed files.
+Every managed file matched the manifest, and removal deleted all 20.
+The disabled manifest remained. All 11 protected files kept their SHA-256
+hashes, covering the game identity, loader, and saved-state sentinels.
+The opt-in decoder was the retained exact-build helper, SHA-256
+`6085bf39e8a052f946a0c3cff10ae529533db458e4e7f0912d5f3033806b9673`.
+Authenticode reported both the decoder and CEF helper as unsigned.
+
 ## Windows Server build
 
 `cargo build --offline --locked --release -p avtohmver --bin avtohmver-server`
@@ -285,6 +295,12 @@ opened the original main menu. `PlayerSave.sav` and `ProgressionSave.sav`
 changed from their in-run hashes, and `BP_CHSaveGame.sav` kept its hash.
 The game, native companion, and fixture Server exited.
 
-The original run proves the Finish, rewards, and menu flow for the
-fixture. Server video playback needs its own acceptance because the
-companion did not report an active video session during this run.
+The full-session run observed Finish, rewards, and the menu flow. It did
+not establish Server playback because the companion did not report an
+active video session. Separate native runs activated the video session,
+displayed both prepared videos behind the original gameplay HUD, and
+confirmed HTTP 206 ranges from Server. A controlled delay displayed and
+cleared the original gameplay HUD's “Waiting for Server video…” notice.
+Those runs and their source and artifact identities are recorded in the
+[ticket 31 evidence](ticket31-native-video-20261121.md). A full installed
+session with active Server video still needs direct evidence.
