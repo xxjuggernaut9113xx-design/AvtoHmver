@@ -229,7 +229,7 @@ export class NativeVideoRelay {
       }
       if (signal.aborted) return;
       if (source === 'offline') return await this.#serveSnapshot(request, response, lease.snapshot.get(id), range, signal);
-      if (source === 'failed') return fail(response, 502);
+      if (source === 'failed') return fail(response, 410);
 
       let outage = false;
       const fetchController = selection ? new AbortController() : controller;
@@ -253,6 +253,11 @@ export class NativeVideoRelay {
         lease.revoke();
         return;
       }
+      if (outage && selection?.source === 'live') {
+        // A decoder that already consumed live bytes needs a fresh open.
+        selection.source = 'failed';
+        return fail(response, 502);
+      }
       if (outage && selection && selection.source === undefined && lease.snapshot.has(id)) {
         if (!await this.#check(lease) || signal.aborted) return;
         selection.source = 'offline';
@@ -265,6 +270,7 @@ export class NativeVideoRelay {
       }
       if (lease.pendingGuard) await lease.pendingGuard;
       if (!await this.#check(lease) || signal.aborted) return;
+      if (selection?.source === 'failed') return fail(response, 410);
       if (upstream.redirected || (upstream.url && upstream.url !== url.href) ||
           ![200, 206, 416].includes(upstream.status) ||
           ![null, 'identity'].includes(upstream.headers.get('content-encoding'))) {

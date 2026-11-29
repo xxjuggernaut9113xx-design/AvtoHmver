@@ -229,12 +229,14 @@ test('pins an offline snapshot for one open and retries live on the next open', 
   assert.equal(calls, 2);
 });
 
-test('a live decoder open fails promptly on disconnect and keeps its source', {timeout: 3000}, async t => {
+test('a disconnected live open stops probing and only a fresh open can change its source', {timeout: 3000}, async t => {
   let reachable = true;
+  let attempts = 0;
   const origin = await upstream(t, (req, res) => {
     res.writeHead(200, {[VIDEO_LIBRARY_HEADER]: libraryId}).end('live');
   });
   const fetchUpstream = (url, options) => {
+    attempts++;
     if (reachable) return fetch(url, options);
     throw Object.assign(new Error('Server exited'), {code: 'ECONNREFUSED'});
   };
@@ -243,8 +245,13 @@ test('a live decoder open fails promptly on disconnect and keeps its source', {t
   assert.equal(await (await fetch(url + '/open/1')).text(), 'live');
   reachable = false;
   assert.equal((await fetch(url + '/open/1')).status, 502);
+  assert.equal((await fetch(url + '/open/1')).status, 410);
+  assert.equal(attempts, 2);
   assert.equal((await fetch(url)).status, 502);
   assert.equal(await (await fetch(url + '/open/2')).text(), 'offline-video');
+  reachable = true;
+  assert.equal((await fetch(url + '/open/1')).status, 410);
+  assert.equal(await (await fetch(url + '/open/3')).text(), 'live');
 });
 
 test('serves offline HEAD and suffix ranges but keeps legacy URLs live-only', async t => {
