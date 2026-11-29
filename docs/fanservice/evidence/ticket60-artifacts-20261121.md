@@ -437,3 +437,12 @@ and 10 opt-in tests skipped. A separate P-HAR run passed all 11 focused
 tests including the opt-in official checkpoint check. The 12 media
 route tests passed, including the rebuilt Server's library identity
 handshake contract. These checks precede final release acceptance.
+
+On 2026-11-29, `cargo test --workspace --locked` exited with code 0 on
+Windows at `16337df68d64e43ae798b7233f2e00c82cd9da04`, using the retained
+`E:\avtohmver-curator-rs-fixed-target` directory. The desktop library
+reported 85 passed and 5 ignored, including a pass for the playback
+layout matrix. Viewer reported 3 passed. The worktree carried existing
+uncommitted changes to `static/fanservice/play.js` and
+`static/fanservice/run.js`, so this records the tested worktree and
+does not establish a clean final-release build.
