@@ -90,6 +90,15 @@ html.fanservice-game{color-scheme:dark;--panel:#090909;--accent:#fff;background:
   try{ensure();ciphertext=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:new TextEncoder().encode(exchange.handshake_token)},key,cleartext);}finally{cleartext.fill(0);}
   return request('syncconfigure',{handshake_token:exchange.handshake_token,public_key:to64(await crypto.subtle.exportKey('raw',pair.publicKey)),iv:to64(iv),ciphertext:to64(ciphertext)});
  }
+ async function saveSnapshot(pack,track){
+  sameServer();
+  const payload={pack_id:pack.id,expected_revision:current.revision};
+  if(track!==undefined)payload.track_id=track;
+  show(track===undefined?'Saving the selected media.':'Saving the selected media and soundtrack.');
+  await request('snapshotdownload',payload);
+  await refresh();
+  show('Saved copy ready. Existing sessions keep their current files.');
+ }
  async function refresh(){
   const next=await request('companionread');
   if(!next||!Number.isSafeInteger(next.revision)||next.revision<0||!next.binding||typeof next.binding.slot!=='string'||!Array.isArray(next.packs)||next.packs.length>128||!next.snapshots||typeof next.snapshots!=='object'||Array.isArray(next.snapshots)||!next.pins||typeof next.pins!=='object'||Array.isArray(next.pins))throw Error('The saved game profile is unavailable.');
@@ -103,7 +112,8 @@ html.fanservice-game{color-scheme:dark;--panel:#090909;--accent:#fff;background:
     await refresh();
     show('Server videos prepared. Go back and start a session from the original menu.');
    },row);
-   button('Save pack with selected soundtrack',async()=>{const id=trackId();sameServer();show('Saving the selected media and soundtrack.');await request('snapshotdownload',{pack_id:pack.id,track_id:id,expected_revision:current.revision});await refresh();show('Saved copy ready. Existing sessions keep their current files.');},row);
+   button('Save media without soundtrack',()=>saveSnapshot(pack),row);
+   button('Save pack with selected soundtrack',()=>saveSnapshot(pack,trackId()),row);
    if(current.snapshots[pack.id]){
     row.append(text('p','A saved copy is available on this PC.'));
     button('Remove saved copy',async()=>{await request('snapshotdelete',{pack_id:pack.id});await refresh();show('Saved copy removed. Files used by active sessions are retained.');},row);

@@ -83,6 +83,9 @@ test('snapshot actions carry current revision and expose no unverified native pl
  const state=profile();state.snapshots['custom:neutral']={};state.pins['native-123-1']={};const f=setup({state});
  await f.button('Refresh saved game profile').onclick();f.input('Server soundtrack ID').value='4';await f.button('Save pack with selected soundtrack').onclick();
  assert.deepEqual(f.calls.find(call=>call.action==='snapshotdownload').payload,{pack_id:'custom:neutral',track_id:4,expected_revision:7});
+ f.input('Server soundtrack ID').value='';await f.button('Save media without soundtrack').onclick();
+ assert.deepEqual(f.calls.filter(call=>call.action==='snapshotdownload').at(-1).payload,{pack_id:'custom:neutral',expected_revision:7});
+ assert.match(f.message(),/Saved copy ready/);
  await f.button('Remove saved copy').onclick();assert.deepEqual(f.calls.find(call=>call.action==='snapshotdelete').payload,{pack_id:'custom:neutral'});
  await f.button('Release stopped session native-123-1').onclick();assert.deepEqual(f.calls.find(call=>call.action==='sessionrelease').payload,{session_id:'native-123-1'});
  assert.equal(f.calls.some(call=>['musicprepare','musicpause','musicseek','musicresume'].includes(call.action)),false);
