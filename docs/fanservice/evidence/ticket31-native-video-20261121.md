@@ -360,3 +360,29 @@ branch logs the retained filename. The success branch takes already
 decoded dimensions and payload. This locates the existing image stale
 guard. Source selection would have to happen before this handler. The
 upstream image file open remains unidentified.
+
+### Installed video snapshot and reconnect
+
+The `ad2e2981` fixture used the rebuilt Server from `10582159`. The native
+panel downloaded the neutral two-video pack, then prepared it for a
+Classic Easy session. Both frozen IDs received live HTTP 206 ranges.
+When the owned Server exited at 04:02:11 UTC on 2026-11-29, new decoder
+opens for both IDs returned three HTTP 206 ranges while the Server was
+down. Only a pinned snapshot can return those ranges without Server.
+The original gameplay HUD continued showing the animated neutral video.
+The range tracer did not capture inline response headers, so this source
+identification combines the outage interval with the relay's code path.
+
+The same library was available again at 04:02:49.805 UTC. An already
+offline open served one further range. Starting at 04:03:01.258 UTC,
+fresh opens received live HTTP 206 ranges again. Both media IDs resumed
+live reads, and no other media ID was served in the run. The old relay
+retried one disconnected live open 513 times. Commit `a1275b87` stops
+probing that open after its first observed outage, and `4a594665` adds
+the option to save media without a soundtrack. All 112 native tests
+passed with both changes.
+
+The fixture deadline ended the run before the Finish objective. The game,
+companion and Server exited. The video snapshot and reconnect checks
+passed in gameplay. The reconnect notice on the displayed transition,
+original default pack substitution and image rerouting remain open.
