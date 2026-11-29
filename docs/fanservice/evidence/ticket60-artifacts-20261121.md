@@ -1,6 +1,6 @@
 # Ticket 60 artifact checks, 2026-11-21
 
-The checks used an isolated source archive from commit
+The first checks used an isolated source archive from commit
 `8b41b05dd1262ea5e76b9c8f88be196d0e7cc300`.
 
 ## Bundled Web assets
@@ -89,6 +89,25 @@ passed with Rust 1.98.0 on Windows x64 MSVC. The executable reported
 
 Both standard installers are unsigned. Their registration and lifecycle
 checks require the ephemeral runner used by `smoke-server-installer.ps1`.
+
+The rebuilt Windows Server and installers used a clean `git archive` of
+`105821597adf06bf184070afef4862b5b2b9eff1` and Rust 1.98.0, Windows x64
+MSVC. One `cargo build --offline --locked --release` invocation selected
+the `avtohmver`, `avtohmver-desktop`, and `avtohmver-viewer` packages and
+their binaries `avtohmver-server`, `AvtoHmver`, and `avtohmver-viewer`.
+The standard `packaging/windows/build-server-installers.ps1` script
+packaged the Server for both scopes. Its executable reported 0.3.4.
+
+- Server executable SHA-256 `3ce956919cd834c3fa578f8126f08fa2ce0ffbe8fb1b6071d7ed22ce22df2bad`
+- Current-user installer SHA-256 `edcdbc9712f1d1ddd3e637d0bb308b3074da815681ee570034dff7b9b60b463c`
+- All-users installer SHA-256 `217a68dccc4eaca24b8408aac4b310ed738cabefff5e0c6cc58040705adf8e89`
+
+Both NSIS archives passed 7-Zip integrity testing. Each extracted Server
+executable matched the rebuilt binary. All 139 packaged static files in
+each installer also matched the committed source, with manifest SHA-256
+`b952da503f17f24df59874915cc2665a83b5fe04a4b1c9750962b0ce0fc7a960`.
+Authenticode reported the binary and both installers as unsigned.
+These rebuilt packages still need installed lifecycle testing.
 
 The staged executable ran with disposable configuration and library
 directories. `/api/system/info` reported Server `0.3.4`. Both
