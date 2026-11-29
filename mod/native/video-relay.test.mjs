@@ -127,7 +127,8 @@ test('rejects upstream redirects and expires a delayed response before its heade
 
 test('rechecks identity after headers before exposing an upstream body', async t => {
   let current = true;
-  const {url} = await setup(t, {fetch: async () => {
+  const reasons = [];
+  const {url} = await setup(t, {onLeaseRevoked: reason => reasons.push(reason), fetch: async () => {
     current = false;
     return new Response('private payload');
   }}, 'https://example.invalid', async () => current);
@@ -135,6 +136,7 @@ test('rechecks identity after headers before exposing an upstream body', async t
   assert.equal(response.status, 410);
   assert.equal(await response.text(), '');
   assert.equal((await fetch(url)).status, 404);
+  assert.deepEqual(reasons, ['request-authorization-rejected']);
 });
 
 test('revokes a session when the same Server address returns an unproved library', async t => {
@@ -143,11 +145,13 @@ test('revokes a session when the same Server address returns an unproved library
     res.writeHead(206, {[VIDEO_LIBRARY_HEADER]: 'replacement-library', 'content-range': 'bytes 0-2/3'});
     res.end('new');
   });
-  const {url} = await setup(t, {}, origin);
+  const reasons = [];
+  const {url} = await setup(t, {onLeaseRevoked: reason => reasons.push(reason)}, origin);
   const response = await fetch(url, {headers: {range: 'bytes=0-'}});
   assert.equal(response.status, 410);
   assert.equal(await response.text(), '');
   assert.equal((await fetch(url)).status, 404);
+  assert.deepEqual(reasons, ['server-library-mismatch']);
 });
 
 test('a replacement library cannot select a saved snapshot through its error response', async t => {

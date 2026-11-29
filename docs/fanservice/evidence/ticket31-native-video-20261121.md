@@ -467,6 +467,14 @@ settlement in the same run as live streaming, outage, and reconnect.
 It leaves sustained Server playback and the cause of the later relay
 revocation open.
 
+For the next isolated replay, start the companion with
+`FANSERVICE_TRACE_VIDEO_AUTHORIZATION=1`. Its stderr then identifies
+whether the lease ended at the heartbeat, range authorization, or
+upstream library check. The trace uses fixed reason codes and omits
+session tokens, URLs, and file paths. The relay tests distinguish a
+failed request authorization from a Server library mismatch and verify
+that both still withdraw the lease before exposing bytes.
+
 ### Preserve the original background around imported media
 
 The user clarified that imported media should leave the original

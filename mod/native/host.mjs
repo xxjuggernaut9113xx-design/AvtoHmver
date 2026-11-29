@@ -69,6 +69,16 @@ async function readRegular(file,maximum){
  } finally {await handle.close();}
 }
 function heartbeatReplacement(error){return error.code==='ENOENT'||error.code==='FANSERVICE_IPC_REPLACED';}
+function traceVideoAuthorization(reason) {
+ if (process.env.FANSERVICE_TRACE_VIDEO_AUTHORIZATION === '1') {
+  console.error('[Fanservice video authorization] ' + reason);
+ }
+}
+function videoContextFailure(error) {
+ if (heartbeatReplacement(error)) return 'heartbeat-replacement';
+ if (error?.code === 'FANSERVICE_IPC_HEARTBEAT') return 'heartbeat-stale-or-invalid';
+ return 'context-read-failed';
+}
 async function atomicFile(directoryPath,name,contents,{replace=false}={}){
  await directory(directoryPath);const target=path.join(directoryPath,name),temporary=path.join(directoryPath,'.native-write-'+randomBytes(16).toString('hex'));let published=false;
  try{
@@ -80,7 +90,7 @@ async function atomicFile(directoryPath,name,contents,{replace=false}={}){
 }
 function origin(value){const url=new URL(value);if(url.origin!==value||url.username||url.password||url.search||url.hash||!['https:','http:'].includes(url.protocol)||url.protocol==='http:'&&!['localhost','127.0.0.1','[::1]'].includes(url.hostname))throw Error('Configure an HTTPS Server origin or local HTTP origin.');return url.origin;}
 function heartbeat(value,now,buildId){
- if(!object(value)||value.protocol!==1||value.build_id!==buildId||typeof value.slot!=='string'||!value.slot.length||value.slot.length>512||/[\x00-\x1f]/.test(value.slot)||!integer(value.user_index)||!integer(value.generation)||!token(value.epoch)||!/^\d{1,30}$/.test(value.save_address)||!/^\d{1,30}$/.test(value.store_address)||!integer(value.updated_at)||Math.abs(now-value.updated_at)>3)throw Error('Native profile heartbeat is stale or invalid.');
+ if(!object(value)||value.protocol!==1||value.build_id!==buildId||typeof value.slot!=='string'||!value.slot.length||value.slot.length>512||/[\x00-\x1f]/.test(value.slot)||!integer(value.user_index)||!integer(value.generation)||!token(value.epoch)||!/^\d{1,30}$/.test(value.save_address)||!/^\d{1,30}$/.test(value.store_address)||!integer(value.updated_at)||Math.abs(now-value.updated_at)>3)throw Object.assign(Error('Native profile heartbeat is stale or invalid.'), {code:'FANSERVICE_IPC_HEARTBEAT'});
  return value;
 }
 function identity(state){return JSON.stringify([state.build_id,state.slot,state.user_index,state.save_address,state.store_address,state.generation,state.epoch]);}
@@ -144,8 +154,10 @@ export class NativeCompanionHost {
   const lease=this.videoLease;
   let waitingSession;
   if(lease) {
+   let contextFailure;
    const current=await this.videoContext().catch(error=>{
     if(heartbeatReplacement(error)&&this.now()-lease.lastSeen<=3)return undefined;
+    contextFailure=videoContextFailure(error);
     return null;
    });
    if(current&&videoProfile(current.state)===lease.owner&&current.origin===lease.origin){
@@ -154,8 +166,8 @@ export class NativeCompanionHost {
      lease.activated=true;
      if(lease.isWaitingForServer())waitingSession=lease.id;
     }
-    else if(lease.activated)lease.revoke();
-   }else if(current!==undefined)lease.revoke();
+    else if(lease.activated)lease.revoke('heartbeat-session-ended');
+   }else if(current!==undefined)lease.revoke(contextFailure ?? 'heartbeat-profile-or-origin-changed');
    if(lease.revoked)this.videoLease=undefined;
   }
   await this.publishVideoWait(waitingSession);
@@ -349,7 +361,7 @@ export class NativeCompanionHost {
    throw Error('The configured Server must confirm this library on native video requests.');
   }
   this.videoRelay ||= (async () => {
-   const relay = new NativeVideoRelay({fetch: this.fetch});
+   const relay = new NativeVideoRelay({fetch: this.fetch, onLeaseRevoked: traceVideoAuthorization});
    await relay.listen();
    return relay;
   })().catch(error => { this.videoRelay = undefined; throw error; });
@@ -369,11 +381,19 @@ export class NativeCompanionHost {
     if (this.videoLease?.id !== plan.session_id || this.stopSignal?.aborted) {
      throw Error('The native video session has ended.');
     }
-    const current = await this.videoContext();
-    if (current.state.video_session !== plan.session_id || videoProfile(current.state) !== owner ||
-        current.origin !== plan.origin ||
-        await this.authorize(current, plan.pack_id, {enabled: true, live: true}) !== authorization) {
-     throw Error('The native video session or pack authorization has changed.');
+    let current;
+    try { current = await this.videoContext(); }
+    catch (error) { traceVideoAuthorization('range-' + videoContextFailure(error)); throw error; }
+    if (current.state.video_session !== plan.session_id || videoProfile(current.state) !== owner || current.origin !== plan.origin) {
+     traceVideoAuthorization('range-session-profile-or-origin-changed');
+     return false;
+    }
+    let currentAuthorization;
+    try { currentAuthorization = await this.authorize(current, plan.pack_id, {enabled: true, live: true}); }
+    catch (error) { traceVideoAuthorization('range-pack-authorization-error'); throw error; }
+    if (currentAuthorization !== authorization) {
+     traceVideoAuthorization('range-pack-authorization-changed');
+     return false;
     }
     if(this.videoLease?.id===plan.session_id)this.videoLease.activated=true;
    },

@@ -72,14 +72,16 @@ export class NativeVideoRelay {
   #headerTimeoutMs;
   #bodyIdleTimeoutMs;
   #waitNoticeMs;
+  #onLeaseRevoked;
 
   constructor({fetch = globalThis.fetch, checkIntervalMs = 250, headerTimeoutMs = 15000,
-    bodyIdleTimeoutMs = 15000, waitNoticeMs = 750} = {}) {
+    bodyIdleTimeoutMs = 15000, waitNoticeMs = 750, onLeaseRevoked} = {}) {
     this.#fetch = fetch;
     this.#checkIntervalMs = checkIntervalMs;
     this.#headerTimeoutMs = headerTimeoutMs;
     this.#bodyIdleTimeoutMs = bodyIdleTimeoutMs;
     this.#waitNoticeMs = waitNoticeMs;
+    this.#onLeaseRevoked = onLeaseRevoked;
   }
 
   async listen() {
@@ -122,11 +124,13 @@ export class NativeVideoRelay {
       allowed, origin, libraryId, assertCurrent, pendingGuard: undefined, operations: new Set(),
       revoked: false, monitor: undefined, snapshot, openSelections: new Map(), openHighWater: 0,
       upstreamWaits: new Map(),
-      revoke: () => {
+      revoke: (reason = 'owner-revoked') => {
+        if (lease.revoked) return;
         lease.revoked = true;
         this.#leases.delete(token);
         clearInterval(lease.monitor);
         for (const operation of lease.operations) operation.abort(410);
+        try { this.#onLeaseRevoked?.(reason); } catch { /* Diagnostics never change authorization. */ }
       },
     };
     this.#leases.set(token, lease);
@@ -143,9 +147,9 @@ export class NativeVideoRelay {
     if (lease.revoked) return Promise.resolve(false);
     lease.pendingGuard ??= (async () => {
       try {
-        if (await lease.assertCurrent() === false) lease.revoke();
+        if (await lease.assertCurrent() === false) lease.revoke('request-authorization-rejected');
       } catch {
-        lease.revoke();
+        lease.revoke('request-authorization-error');
       }
       return !lease.revoked;
     })().finally(() => {
@@ -250,7 +254,7 @@ export class NativeVideoRelay {
       }
       const upstreamLibrary = upstream?.headers.get(VIDEO_LIBRARY_HEADER);
       if (upstream?.status === 412 || upstreamLibrary != null && upstreamLibrary !== lease.libraryId) {
-        lease.revoke();
+        lease.revoke('server-library-mismatch');
         return;
       }
       if (outage && selection?.source === 'live') {
@@ -277,7 +281,7 @@ export class NativeVideoRelay {
         return fail(response, 502);
       }
       if (upstreamLibrary !== lease.libraryId) {
-        lease.revoke();
+        lease.revoke('server-library-unproved');
         return;
       }
       if (selection && selection.source === undefined) {
