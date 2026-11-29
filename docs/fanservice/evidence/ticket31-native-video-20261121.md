@@ -341,3 +341,13 @@ failed without exposing snapshot bytes. All 112 native tests passed.
 These checks exercise the decoder relay. Original-pack fallback,
 the reconnect notice at a gameplay transition, and native image source
 switching still need installed-game evidence.
+
+The exact v0.05.1 Hotfix Public IoStore package manifest listed 12,847
+game packages. A name search for the original pack store, default pack,
+and media pool identified the pack-save struct and pack-entry widget,
+but yielded no default pack identity. The installed `Content/Movies`
+directory did contain original menu and event background loops. The
+global manager loads a background page through `BackgroundVideoManager`
+using `SelectedVideoPack`, while the gameplay media pool goes through
+`MediaPlaybackManager.SetFullMediaPool`. The presence of background
+loops does not identify a default media pack in the gameplay pool.
