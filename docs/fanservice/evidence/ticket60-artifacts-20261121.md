@@ -68,6 +68,15 @@ The opt-in decoder was the retained exact-build helper, SHA-256
 `6085bf39e8a052f946a0c3cff10ae529533db458e4e7f0912d5f3033806b9673`.
 Authenticode reported both the decoder and CEF helper as unsigned.
 
+The original-game HUD run left a 57-byte `.fanservice-video-status`
+record, which the installer initially refused as unowned. With
+`ad2e2981`, the same played fixture accepted upgrade, removal and
+reinstall of all 20 managed files. The game identity, native saves,
+companion profile, media receipts, heartbeat and HUD status file
+retained their hashes across the three operations (11 protected files).
+The installer suite passed all 28 tests, including verification that an
+oversized HUD status record remains protected and blocks updates.
+
 ## Windows Server build
 
 `cargo build --offline --locked --release -p avtohmver --bin avtohmver-server`
