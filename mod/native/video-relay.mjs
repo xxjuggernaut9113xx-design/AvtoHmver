@@ -206,17 +206,18 @@ export class NativeVideoRelay {
       if (range !== undefined) headers.range = range;
       let source = 'live';
       if (openSequence !== undefined) {
-        const key = id + ':' + openSequence;
-        selection = lease.openSelections.get(key);
+        selection = lease.openSelections.get(openSequence);
+        if (selection && selection.id !== id) return fail(response, 404);
         if (!selection) {
-          if (openSequence <= lease.openHighWater) return fail(response, 410);
-          lease.openHighWater = openSequence;
+          // Decoder workers can send their first ranges out of order.
+          if (openSequence <= lease.openHighWater - maxOpenSelections) return fail(response, 410);
+          lease.openHighWater = Math.max(lease.openHighWater, openSequence);
           let decide;
-          selection = {source: undefined, decided: new Promise(resolve => { decide = resolve; }), decide};
+          selection = {id, source: undefined, decided: new Promise(resolve => { decide = resolve; }), decide};
           selectionOwner = true;
-          lease.openSelections.set(key, selection);
-          while (lease.openSelections.size > maxOpenSelections) {
-            lease.openSelections.delete(lease.openSelections.keys().next().value);
+          lease.openSelections.set(openSequence, selection);
+          for (const previous of lease.openSelections.keys()) {
+            if (previous <= lease.openHighWater - maxOpenSelections) lease.openSelections.delete(previous);
           }
         }
         if (!selectionOwner && selection.source === undefined) await selection.decided;

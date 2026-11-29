@@ -160,6 +160,27 @@ test('a replacement library cannot select a saved snapshot through its error res
   assert.equal((await fetch(url + '/open/2')).status, 404);
 });
 
+test('admits parallel decoder opens that arrive out of order and rejects expired or rebound sequences', async t => {
+  let online = false;
+  const origin = await upstream(t, (req, res) => {
+    if (!online) return res.writeHead(503).end();
+    res.writeHead(200, {[VIDEO_LIBRARY_HEADER]: libraryId}).end('live');
+  });
+  const relay = new NativeVideoRelay();
+  await relay.listen();
+  t.after(() => relay.close());
+  const lease = relay.add({origin, libraryId, ids: [42, 43], assertCurrent() {}, snapshot: await snapshotFixture(t)});
+  const first = lease.urls.get(42);
+  const second = lease.urls.get(43);
+  assert.equal(await (await fetch(first + '/open/4')).text(), 'offline-video');
+  online = true;
+  assert.equal(await (await fetch(second + '/open/3')).text(), 'live');
+  assert.equal((await fetch(second + '/open/4')).status, 404);
+  assert.equal(await (await fetch(first + '/open/4')).text(), 'offline-video');
+  assert.equal(await (await fetch(second + '/open/260')).text(), 'live');
+  assert.equal((await fetch(first + '/open/4')).status, 410);
+});
+
 test('pins an offline snapshot for one open and retries live on the next open', async t => {
   let available = false;
   let calls = 0;
