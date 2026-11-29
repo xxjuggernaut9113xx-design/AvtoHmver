@@ -321,3 +321,23 @@ rejected expired, future-dated, and other-session status records. The
 live Server harness rejected a withdrawn session, and the host regression
 test retried a heartbeat replacement while revoking a genuine profile
 change. All 109 native tests passed.
+
+## Ticket #33 relay verification
+
+At `c8471b05`, the isolated Server harness used the shipped avformat
+DLL to open, read a packet, seek to eight seconds, and read again from
+live video, from the pinned snapshot during a Server outage, and from
+live video after reconnect. Invalidating the session guard revoked the
+lease. Both listeners closed at the end of the run.
+
+The concurrent-open regression accepted an older first range while it
+was still in the decoder's active sequence window. It retained the
+original snapshot bytes for repeat ranges and rejected both expired
+sequences and attempts to bind an active sequence to another media ID.
+At `423f5724`, a real HTTP socket test verified snapshot playback when
+the Server disconnected before headers. An injected TLS identity error
+failed without exposing snapshot bytes. All 112 native tests passed.
+
+These checks exercise the decoder relay. Original-pack fallback,
+the reconnect notice at a gameplay transition, and native image source
+switching still need installed-game evidence.
