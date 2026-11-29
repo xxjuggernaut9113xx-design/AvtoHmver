@@ -111,6 +111,7 @@ PROTOCOL_LIMITS = {
     '.fanservice-companion.host.lock': 32,
     '.fanservice-companion.ready': 32,
     '.fanservice-music-sessions.json': 65536,
+    '.fanservice-video-status': 256,
 }
 ACTIVE_FILES = ('.fanservice-companion.host.lock', '.fanservice-companion.ready')
 

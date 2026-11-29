@@ -242,6 +242,7 @@ class RuntimeTests(unittest.TestCase):
                  '.fanservice-music-sessions.json': b'{"old-session":"retained"}',
                  '.fanservice-companion.response.123-456': b'reply bytes',
                  '.fanservice-video-command.123-456': b'video command bytes',
+                 '.fanservice-video-status': b'native-video-123-456\n1760000000\nclear\n',
                  '.fanservice-companion.request.tmp': b'interrupted request'}
         for name, content in state.items():
             (self.component / name).write_bytes(content)
@@ -274,11 +275,14 @@ class RuntimeTests(unittest.TestCase):
 
     def test_retained_protocol_size_bound(self):
         self.install(apply=True)
-        target = self.component / '.fanservice-companion.request'
-        target.write_bytes(b'x' * 65537)
-        with self.assertRaisesRegex(ValueError, 'oversized'):
-            self.install(apply=True)
-        self.assertEqual(target.stat().st_size, 65537)
+        for name, size in (('.fanservice-companion.request', 65537), ('.fanservice-video-status', 257)):
+            with self.subTest(name=name):
+                target = self.component / name
+                target.write_bytes(b'x' * size)
+                with self.assertRaisesRegex(ValueError, 'oversized'):
+                    self.install(apply=True)
+                self.assertEqual(target.stat().st_size, size)
+                target.unlink()
 
     def test_stale_helper_archive_preserved_and_reinstallable(self):
         self.install(apply=True)
