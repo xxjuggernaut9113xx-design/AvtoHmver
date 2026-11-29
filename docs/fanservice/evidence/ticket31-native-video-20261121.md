@@ -373,10 +373,16 @@ The original gameplay HUD continued showing the animated neutral video.
 The range tracer did not capture inline response headers, so this source
 identification combines the outage interval with the relay's code path.
 
+The receipt maps `0_medium_parity playback_parity portrait_slow.mp4` to
+ID 111. Its offline range completed at 04:02:27.598 UTC. The game logged
+that filename as active, with a decoded first frame, at 04:02:27.601 UTC.
+
 The same library was available again at 04:02:49.805 UTC. An already
 offline open served one further range. Starting at 04:03:01.258 UTC,
 fresh opens received live HTTP 206 ranges again. Both media IDs resumed
-live reads, and no other media ID was served in the run. The old relay
+live reads, and no other media ID was served in the run. The game logged
+ID 112's filename as active at 04:03:01.299 UTC, with a decoded first
+frame. That was the first active playback entry after reconnect. The old relay
 retried one disconnected live open 513 times. Commit `a1275b87` stops
 probing that open after its first observed outage, and `4a594665` adds
 the option to save media without a soundtrack. All 112 native tests
