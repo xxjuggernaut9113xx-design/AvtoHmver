@@ -44,6 +44,16 @@ and produced no page errors. The browser and Server exited. This run
 verified the current static files against the retained Server executable
 listed below.
 
+A subsequent run used the rebuilt Server from `10582159` (SHA-256
+`3ce956919cd834c3fa578f8126f08fa2ce0ffbe8fb1b6071d7ed22ce22df2bad`) and
+the same 139 committed assets. Before gameplay, `Range: bytes=0-4`
+with the correct library identity returned HTTP 206 and echoed that
+identity. A different identity returned HTTP 412. Classic completed at
+100 strokes and 126.56 seconds, with a win, one persisted session, and
+the checkpoint cleared. Three of the five frozen media IDs returned
+HTTP 206 in gameplay. No page errors occurred, and the browser and
+fixture Server exited.
+
 ## Windows native mod lifecycle
 
 The actual runtime installer identified `v0051-hotfix-public-a8f46896`
