@@ -466,3 +466,24 @@ junction was removed with the staged files intact. This establishes
 settlement in the same run as live streaming, outage, and reconnect.
 It leaves sustained Server playback and the cause of the later relay
 revocation open.
+
+### Preserve the original background around imported media
+
+The user clarified that imported media should leave the original
+game background visible around it. The shipped v0.05.1 executable
+(SHA-256 `a8f46896593d8724cefb9a232db5772df48ae5731da78cfacbec82e98d040c10`)
+contains `SetCropMode`, `SetSingleLayoutBackdropEnabled`, and
+`SetScaleBoxReference` near file offset `0x0d1a1878`. Its crop-mode
+strings include `Auto`, `ManualFill`, and `ScaleToFit` near
+`0x0d1a0a40`. The fields near `0x0d1a7150` include `BoundScaleBox`,
+`BoundWidget`, `BoundBackdropWidget`, and `BoundBackdropBlur`. A
+direct byte scan recovered those literals. The REA search timed out,
+and the literals alone do not establish how the original game applies
+the controls.
+
+The read-only `mod/probes/v005-media-layout.lua` probe samples both
+managers and the foreground controller's backdrop, scale, and crop
+state during gameplay. A mock verified the main-menu age gate, distinct
+source reporting, and bounded sampling. The probe has yet to run in the
+original game. A live comparison must establish which foreground widget
+obscures the original layer before changing it.
