@@ -427,3 +427,42 @@ unfiltered catalog and an original manifest would establish which packs
 the fixture exposes and what paths native playback can use. The static
 schema does not establish a stock default identity or authorize enabling
 any disabled pack in the saved profile.
+
+### Installed source headers through outage and reconnect
+
+On 2026-11-29, the isolated v0.05.1 Hotfix Public game and rebuilt
+Server from `10582159` ran the neutral two-video pack in Classic Easy.
+The installed relay and native controls matched the checkout containing
+`a1275b87` and `4a594665` (SHA-256 prefixes `88bb5415fbc7` and
+`41c76dce22dd`, respectively). The launcher initially returned 404 for
+`/fanservice/` because its working directory lacked `static`. Pointing
+that directory at the same build's staged installer assets restored HTTP
+200 and the original game's Fanservice panel loaded on reload.
+
+The Server stopped at 22:13:47.861 UTC. The relay recorded HTTP 206
+with `x-fanservice-source: offline` for ID 112 at 22:14:06 and ID 111
+at 22:14:13 and 22:14:25. The original gameplay HUD showed the neutral
+video while the Server was offline. One already-live open produced a
+502 and repeated local 410 responses before the decoder advanced to a
+fresh open. The repeated 410 responses rejected that failed URL.
+
+The same library returned at 22:14:25.890 UTC. ID 112 received fresh
+HTTP 206 ranges marked `live` at 22:14:29. The original game logged its
+first decoded frame at 22:14:29.218. ID 111 also returned to live ranges
+at the later transition at 22:14:44. The trace was scoped to these two
+media IDs. It verifies snapshot source routing for both videos and the
+transition back to live routing. The rendered reconnect notice,
+original-only fallback, and image route remain unverified.
+
+Live ranges stopped after 22:15:23.719 UTC. The same URL that last
+served ID 111 returned 404 at 22:15:27.078, followed by repeated 404s
+across both IDs. The game still reported an active video session in a
+fresh heartbeat at 22:16:26. The gameplay HUD continued to advance
+over the retained neutral frame. Classic reached Victory and the
+original results reported 4:10, 155 strokes, a highest combo of 109,
+140 XP, 19 total UP, and level 5 at 30/210 XP. Return to Menu and Quit
+succeeded. The companion and Server exited, and the fixture's asset
+junction was removed with the staged files intact. This establishes
+settlement in the same run as live streaming, outage, and reconnect.
+It leaves sustained Server playback and the cause of the later relay
+revocation open.
