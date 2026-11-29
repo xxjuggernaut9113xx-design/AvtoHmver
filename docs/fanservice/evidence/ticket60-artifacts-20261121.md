@@ -188,6 +188,12 @@ timed out waiting for a finished win. Settlement and progression
 persistence remain open for this artifact. The emulator and its
 dedicated ADB server exited.
 
+A second retry used the same APK and verified its installed digest.
+It reached the origin migration pages. After the WebView reached the
+local Library route, ADB could no longer find the app process before
+the Library became ready. The touch hold never ran. The test stopped
+its emulator and ADB server.
+
 ## Windows Host build
 
 `cargo build --offline --locked --release -p avtohmver-desktop --bin AvtoHmver`
