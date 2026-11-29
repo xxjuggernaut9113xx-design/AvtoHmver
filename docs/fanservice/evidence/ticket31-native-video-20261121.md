@@ -351,3 +351,12 @@ global manager loads a background page through `BackgroundVideoManager`
 using `SelectedVideoPack`, while the gameplay media pool goes through
 `MediaPlaybackManager.SetFullMediaPool`. The presence of background
 loops does not identify a default media pack in the gameplay pool.
+
+In the pinned executable, the `LoadStaticImageToSlot` stale-result
+log record points to `MediaPlaybackController.cpp` and is referenced by
+the async completion handler at preferred VA `0x148248630`. Its first
+branch checks the slot and revision before publication, and the stale
+branch logs the retained filename. The success branch takes already
+decoded dimensions and payload. This locates the existing image stale
+guard. Source selection would have to happen before this handler. The
+upstream image file open remains unidentified.
