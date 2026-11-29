@@ -16,6 +16,14 @@ SHA-256 of the manifest, with lines in relative-path order formatted as
 `<sha256>  <relative path>` followed by LF, was
 `d61c4faf16f692a6ffe91343abbdec632432538e517c355d417d9e43249773e3`.
 
+Two isolated `git archive` copies of `7c52936ff6516c5160a855b52dc7b55e7ffc739f`
+also staged 120 files and produced byte-identical results. All 85 staged
+JavaScript files passed `node --check`. The sorted manifest SHA-256 was
+`f72c942d9ce7dfd57f52e1d1973c247980d14b87708e6aa01741e2c1a9c96b0f`.
+Compared with the earlier bundle, only the staged `fanservice/play.js`
+and `fanservice/sw.js` changed. The installed Web and Android records
+below still apply to the earlier artifacts.
+
 On 2026-11-22, headless Edge used the packaged Server's own Web assets
 without intercepting resource requests or advancing the clock. The
 Server resolved five tagged entries from two synthetic videos in a
