@@ -194,6 +194,20 @@ local Library route, ADB could no longer find the app process before
 the Library became ready. The touch hold never ran. The test stopped
 its emulator and ADB server.
 
+A third isolated API 35 run installed and hash-verified the same rebuilt
+debug APK. Its fixture pack included an empty description as required
+by the saved-pack model. Classic played the neutral local media. The
+WebView reported decoded 32 × 32 video with its clock advancing, and
+the neutral image reported its 192 × 64 intrinsic size. At the objective,
+an Android `input swipe` held the center of the actual media surface
+for 1.5 seconds. WebView recorded trusted `touch` pointer-down and
+pointer-up events. Classic settled at 101 strokes and 187.55 seconds,
+with one saved session, one win, and the checkpoint cleared. The harness
+exited with code 0 and stopped the emulator and its ADB server. This
+verifies the installed debug APK's full session on API 35. It leaves
+release signing, the exact artifact's upgrade, and physical-device
+acceptance open.
+
 ## Windows Host build
 
 `cargo build --offline --locked --release -p avtohmver-desktop --bin AvtoHmver`
