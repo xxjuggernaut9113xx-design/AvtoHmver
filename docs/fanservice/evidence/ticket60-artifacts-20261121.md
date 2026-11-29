@@ -172,6 +172,12 @@ SHA-256 `60b891b9af05e07549b69fd7f1f114774366a86e338555b869f68f6a3b40c7ac`.
 `apksigner` confirmed the release APK has no signature. Neither rebuilt
 APK was installed in this artifact verification.
 
+Two disposable headless API 35 boot attempts on 2026-11-28 failed to
+reach `sys.boot_completed=1`. The second trial timed out after 270
+seconds. It never reached `adb install` or gameplay. The emulator and
+its dedicated ADB server exited. Installed acceptance for the rebuilt
+APK remains open.
+
 ## Windows Host build
 
 `cargo build --offline --locked --release -p avtohmver-desktop --bin AvtoHmver`
