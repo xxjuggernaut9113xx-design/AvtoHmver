@@ -33,6 +33,17 @@ session. At 100 strokes and 150.28 seconds, holding Finish recorded
 exactly one session and one win and cleared the checkpoint. The
 browser and packaged Server exited after the check.
 
+An isolated copy of the same Server executable and tools served all
+139 committed static files from `5d1d6168`. The sorted packaged-static
+manifest SHA-256 was
+`b952da503f17f24df59874915cc2665a83b5fe04a4b1c9750962b0ce0fc7a960`.
+Headless Edge decoded the neutral media and received HTTP 206 ranges
+for three of the five frozen IDs. Holding Finish at 100 strokes and
+162.84 seconds recorded one session and one win, cleared the checkpoint,
+and produced no page errors. The browser and Server exited. This run
+verified the current static files against the retained Server executable
+listed below.
+
 ## Windows native mod lifecycle
 
 The actual runtime installer identified `v0051-hotfix-public-a8f46896`
