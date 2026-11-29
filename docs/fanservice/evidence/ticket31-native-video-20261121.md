@@ -408,3 +408,22 @@ preferred VA `0x148286860`. It establishes that the game controller
 accepted a transition. A rendered media change still needs an image
 application or video frame signal. The relay's range chronology alone
 cannot establish when the displayed content changed.
+
+### Original pack metadata in v0.05.1
+
+For the pinned executable, the `GetPackManifest` function descriptor
+at preferred VA `0x14ed01de0` names `PackName`, `OutManifest`, and
+`ReturnValue`. `OutManifest` binds `CHPackManifest` (`0x14ecf7b68`).
+Its `Media` array contains `CHPackMediaEntry` (`0x14ecf7b30`), whose
+reflected fields are `File`, `Type`, `Tags`, `FullPath`, `UnderlyingType`,
+`Category`, and `bIsFavorite`. This establishes the v0.05.1 schema
+independently of the older v0.04 reflection inventory.
+
+The v0.05.1 `CHPackInfo` descriptor (`0x14ecf7ba0`) includes `PackName`,
+`bUnlocked`, `bEnabled`, and media counts. Neither descriptor names a
+default-pack field. The installed Lua bridge already reads pack metadata
+and ownership but filters to Fanservice names. A live read of the
+unfiltered catalog and an original manifest would establish which packs
+the fixture exposes and what paths native playback can use. The static
+schema does not establish a stock default identity or authorize enabling
+any disabled pack in the saved profile.
