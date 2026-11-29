@@ -797,7 +797,7 @@ async fn install_pinned_file(
     idle_timeout: std::time::Duration,
     destination: &Path,
 ) -> Result<()> {
-    if verify_checkpoint(&destination, checkpoint, data_dir).is_ok() {
+    if verify_checkpoint(destination, checkpoint, data_dir).is_ok() {
         return Ok(());
     }
     if cancelled(data_dir) {
@@ -1406,10 +1406,19 @@ mod tests {
         server.join().unwrap();
     }
 
-    #[tokio::test]
+    #[test]
     #[ignore = "requires explicitly supplied official release asset; never bundled"]
-    async fn official_rgb_asset_matches_measured_pin() {
+    fn official_rgb_asset_matches_measured_pin() {
+        // Serialize process environment changes around the entire local runtime.
         let _guard = crate::PROCESS_ENV_LOCK.lock().unwrap();
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(check_official_rgb_asset());
+    }
+
+    async fn check_official_rgb_asset() {
         let path = std::env::var_os("CURATOR_PHAR_ACCEPTANCE_ASSET")
             .expect("Set CURATOR_PHAR_ACCEPTANCE_ASSET to the official RGB checkpoint");
         let data = tempfile::tempdir().unwrap();
