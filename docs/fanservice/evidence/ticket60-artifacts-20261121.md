@@ -243,8 +243,7 @@ the retained runtime tools. Both executables reported version 0.3.4.
 
 All four new installer archives passed 7-Zip integrity testing, and
 each extracted executable matched its rebuild checksum. Authenticode
-reported the two binaries and four installers as unsigned. Installed
-lifecycle and session results below used the earlier builds.
+reported the two binaries and four installers as unsigned.
 
 On 2026-11-29, the rebuilt Host used the disposable native library and
 played `Parity video 0.mp4`. The local player rendered the neutral video,
@@ -419,3 +418,13 @@ cleared the original gameplay HUD's “Waiting for Server video…” notice.
 Those runs and their source and artifact identities are recorded in the
 [ticket 31 evidence](ticket31-native-video-20261121.md). A full installed
 session with active Server video still needs direct evidence.
+
+## Current Rust checks
+
+With the formatting fix in `7647c8e3` and the P-HAR lint fix in
+`eab9446b`, workspace formatting and strict all-target Clippy passed.
+The full `avtohmver` library test binary ran 365 tests, with 355 passed
+and 10 opt-in tests skipped. A separate P-HAR run passed all 11 focused
+tests including the opt-in official checkpoint check. The 12 media
+route tests passed, including the rebuilt Server's library identity
+handshake contract. These checks precede final release acceptance.
