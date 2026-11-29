@@ -224,6 +224,22 @@ Each installer passed the 7-Zip archive integrity check, and the
 extracted executable matched the corresponding release binary SHA-256.
 Authenticode reported all four installers as unsigned.
 
+The rebuild from `10582159` used the same locked Cargo command recorded
+for Server and `packaging/windows/build-desktop-installers.ps1` with
+the retained runtime tools. Both executables reported version 0.3.4.
+
+- Host binary SHA-256 `270da7f2a0f89502d4e732f5c1484b6b05735824a6bff56592428a7b33d9dd91`
+- Host current-user installer SHA-256 `a4ceb59f0b956a46dda091dd95dec5efe2d9d67cd2392e9f97bbff29ec36e254`
+- Host all-users installer SHA-256 `828fd153a97df4d3c18707af2d6a3c6ff204d8a6f22213498ef7037dba56c580`
+- Viewer binary SHA-256 `dd5b3cf5573d9a6b07641260f2edb4ef5a9e8b5e3f37fa573a135bfd611a65dc`
+- Viewer current-user installer SHA-256 `b0ef0dba6da548929a8a2d233a3ef84536085d67d6c436d6bee77bfe77c534f5`
+- Viewer all-users installer SHA-256 `35428c8ebcf2819259169692564363a3fa9dcb3aae1398120b56a85af8df21ba`
+
+All four new installer archives passed 7-Zip integrity testing, and
+each extracted executable matched its rebuild checksum. Authenticode
+reported the two binaries and four installers as unsigned. Installed
+lifecycle and session results below used the earlier builds.
+
 On 2026-11-22, the source archive's
 `packaging/windows/smoke-desktop-installers.ps1` passed against the exact
 current-user Host and Viewer installers above. The stock installers
