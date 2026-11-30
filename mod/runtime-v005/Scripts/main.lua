@@ -135,10 +135,10 @@ local function placeEntry(inPanel)
 end
 local profileChanged = false
 local video, videoKey, videoSequence, leftMenu, lastVideoState, videoHud = nil, nil, 0, false, nil, nil
-local videoNotice, videoNoticeFailed
+local videoNotice, videoNoticeKind, videoNoticeFailed
 local function removeVideoNotice()
     local previous = videoNotice
-    videoNotice = nil
+    videoNotice, videoNoticeKind = nil, nil
     if valid(previous) then previous:RemoveFromParent() end
 end
 local function stopVideo()
@@ -349,12 +349,10 @@ local function pollVideoHud(allowed, store, profile, identity)
 end
 local function updateVideoNotice(hud)
     local ok, value = pcall(read, '.fanservice-video-status', 256)
-    if not hud or not ok or not video:waitingForServer(value, os.time()) then
-        if videoNotice then log('Native Server video wait cleared.') end
-        removeVideoNotice()
-        return
-    end
-    if videoNotice or videoNoticeFailed then return end
+    local kind = hud and ok and video:serverNotice(value, os.time()) or nil
+    if kind == videoNoticeKind then return end
+    removeVideoNotice()
+    if not kind or videoNoticeFailed then return end
     local tree = hud.WidgetTree
     local root = valid(tree) and tree.RootWidget
     assert(valid(root) and root:GetClass():GetFullName() == 'Class /Script/UMG.CanvasPanel', 'Gameplay HUD canvas unavailable.')
@@ -365,7 +363,8 @@ local function updateVideoNotice(hud)
     local label = factory:SpawnObject(class, tree)
     assert(valid(label), 'Gameplay text widget could not be constructed.')
     videoNotice = label
-    label:SetText(textLibrary:Conv_StringToText('Waiting for Server video…'))
+    local message = kind == 'reconnected' and 'Server video restored' or 'Waiting for Server video…'
+    label:SetText(textLibrary:Conv_StringToText(message))
     label:SetShadowOffset({X=1,Y=1})
     label:SetShadowColorAndOpacity({R=0,G=0,B=0,A=1})
     label:SetVisibility(3)
@@ -376,7 +375,8 @@ local function updateVideoNotice(hud)
     slot:SetPosition({X=0,Y=28})
     slot:SetAutoSize(true)
     slot:SetZOrder(205)
-    log('Native Server video wait displayed.')
+    videoNoticeKind = kind
+    log('Native Server video notice displayed: ' .. kind)
 end
 LoopInGameThreadWithDelay(500, function()
     local ok, problem = pcall(function()

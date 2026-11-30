@@ -156,7 +156,7 @@ export class NativeCompanionHost {
  }
  async reapVideo(){
   const lease=this.videoLease;
-  let waitingSession;
+  let notice;
   if(lease) {
    let contextFailure;
    const current=await this.videoContext().catch(error=>{
@@ -168,21 +168,21 @@ export class NativeCompanionHost {
     lease.lastSeen=this.now();
     if(current.state.video_session===lease.id){
      lease.activated=true;
-     if(lease.isWaitingForServer())waitingSession=lease.id;
+     if(lease.hasRecentlyReconnected())notice='reconnected';
+     else if(lease.isWaitingForServer())notice='waiting';
     }
     else if(lease.activated)lease.revoke('heartbeat-session-ended');
    }else if(current!==undefined)lease.revoke(contextFailure ?? 'heartbeat-profile-or-origin-changed');
    if(lease.revoked)this.videoLease=undefined;
   }
-  await this.publishVideoWait(waitingSession);
+  await this.publishVideoNotice(notice&&lease.id,notice);
   await this.releaseVideoPins();
  }
- async publishVideoWait(session){
-  const id=session||this.videoWaitSession;
+ async publishVideoNotice(session,status='clear'){
+  const id=session||this.videoNoticeSession;
   if(!id)return;
-  const status=session?'waiting':'clear';
   await atomicFile(this.runtimeDir,'.fanservice-video-status',`${id}\n${this.now()}\n${status}\n`,{replace:true});
-  this.videoWaitSession=session;
+  this.videoNoticeSession=session;
  }
  async serverOrigin(){return origin((await readRegular(path.join(this.runtimeDir,'server-origin.txt'),2048)).trim());}
  async context(){const state=heartbeat(JSON.parse(await readRegular(path.join(this.runtimeDir,'.fanservice-companion.state'),REPLY_LIMIT)),this.now(),this.buildId);return {state,identity:identity(state),origin:await this.serverOrigin(),started_at:this.now()};}
@@ -413,7 +413,8 @@ export class NativeCompanionHost {
    // Publish the active lease before the command can be read by the game.
    const previous = this.videoLease;
    this.videoLease = {id:plan.session_id,owner,origin:plan.origin,activated:false,lastSeen:this.now(),
-    revoke:lease.revoke,isWaitingForServer:lease.isWaitingForServer,get revoked(){return lease.revoked;}};
+    revoke:lease.revoke,isWaitingForServer:lease.isWaitingForServer,hasRecentlyReconnected:lease.hasRecentlyReconnected,
+    get revoked(){return lease.revoked;}};
    try {
     await atomicFile(this.runtimeDir, '.fanservice-video-command.' + request.nonce, packet);
    } catch (error) {
@@ -434,7 +435,7 @@ export class NativeCompanionHost {
   this.videoRelay = undefined;
   if (relay) await (await relay).close();
   if(this.buildId===videoBuild){
-   await this.publishVideoWait();
+   await this.publishVideoNotice();
    await this.releaseVideoPins();
   }
  }

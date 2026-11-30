@@ -38,7 +38,7 @@ function fail(response, status) {
   else response.writeHead(status, {'cache-control': 'no-store'}).end();
 }
 
-async function* readLiveBody(body, controller, timeoutMs, setWaiting) {
+async function* readLiveBody(body, controller, timeoutMs, setWaiting, onFirstChunk) {
   const reader = body.getReader();
   const {signal} = controller;
   const cancel = () => { void reader.cancel(signal.reason).catch(() => {}); };
@@ -53,6 +53,8 @@ async function* readLiveBody(body, controller, timeoutMs, setWaiting) {
       try { chunk = await reader.read(); }
       finally { clearTimeout(timer); setWaiting(false); }
       if (chunk.done || signal.aborted) return;
+      onFirstChunk?.();
+      onFirstChunk = undefined;
       yield chunk.value;
     }
   } finally {
@@ -140,7 +142,19 @@ export class NativeVideoRelay {
         const now = performance.now();
         return !lease.revoked && [...lease.upstreamWaits.values()].some(start => now - start >= this.#waitNoticeMs);
       },
+      hasRecentlyReconnected: () => !lease.revoked && performance.now() < lease.reconnectedUntil,
     };
+  }
+
+  #noteSource(lease, sequence, source) {
+    if (lease.revoked || sequence <= (lease.lastServedSequence ?? 0)) return;
+    if (source === 'live' && lease.lastServedSource === 'offline') {
+      lease.reconnectedUntil = performance.now() + 3000;
+    } else if (source === 'offline') {
+      lease.reconnectedUntil = 0;
+    }
+    lease.lastServedSequence = sequence;
+    lease.lastServedSource = source;
   }
 
   #check(lease) {
@@ -207,6 +221,10 @@ export class NativeVideoRelay {
     let selection;
     let selectionOwner = false;
     let cancelFetch;
+    const noteSource = source => {
+      if (openSequence !== undefined && request.method === 'GET') this.#noteSource(lease, openSequence, source);
+    };
+    const serveSnapshot = () => this.#serveSnapshot(request, response, lease.snapshot.get(id), range, signal, noteSource);
     try {
       if (!await this.#check(lease) || signal.aborted) return;
       const url = new URL('/api/media/' + id + '/stream', lease.origin);
@@ -232,7 +250,7 @@ export class NativeVideoRelay {
         source = selection.source;
       }
       if (signal.aborted) return;
-      if (source === 'offline') return await this.#serveSnapshot(request, response, lease.snapshot.get(id), range, signal);
+      if (source === 'offline') return await serveSnapshot();
       if (source === 'failed') return fail(response, 410);
 
       let outage = false;
@@ -266,7 +284,7 @@ export class NativeVideoRelay {
         if (!await this.#check(lease) || signal.aborted) return;
         selection.source = 'offline';
         selection.decide();
-        return await this.#serveSnapshot(request, response, lease.snapshot.get(id), range, signal);
+        return await serveSnapshot();
       }
       if (!upstream) {
         if (!signal.aborted) return fail(response, 502);
@@ -295,7 +313,8 @@ export class NativeVideoRelay {
       }
       response.writeHead(upstream.status, {'cache-control': 'no-store'});
       if (request.method === 'HEAD' || !upstream.body) response.end();
-      else await pipeline(readLiveBody(upstream.body, controller, this.#bodyIdleTimeoutMs, setWaiting), response, {signal});
+      else await pipeline(readLiveBody(upstream.body, controller, this.#bodyIdleTimeoutMs, setWaiting,
+        upstream.status === 416 ? undefined : () => noteSource('live')), response, {signal});
     } catch {
       if (!signal.aborted) fail(response, 502);
     } finally {
@@ -311,7 +330,7 @@ export class NativeVideoRelay {
     }
   }
 
-  async #serveSnapshot(request, response, snapshot, range, signal) {
+  async #serveSnapshot(request, response, snapshot, range, signal, noteSource) {
     if (!snapshot || signal.aborted) return fail(response, 502);
     let start = 0;
     let end = snapshot.bytes - 1;
@@ -339,7 +358,12 @@ export class NativeVideoRelay {
       ...(status === 206 ? {'content-range': `bytes ${start}-${end}/${snapshot.bytes}`} : {}),
     });
     if (request.method === 'HEAD' || !length) return response.end();
-    await pipeline(createReadStream(snapshot.path, {start, end}), response, {signal});
+    await pipeline(createReadStream(snapshot.path, {start, end}), async function* (body) {
+      for await (const chunk of body) {
+        noteSource('offline');
+        yield chunk;
+      }
+    }, response, {signal});
   }
 
   async close() {

@@ -229,6 +229,7 @@ test('native video retains its saved generation until the original session ends'
  const snapshot = await store.downloadSnapshot(pack.id, {manifest, origin: 'http://127.0.0.1:42169',
   fetch: async () => new Response('cached'), expectedRevision: 1});
  const {plan, urls} = await issueVideoCommand(f, 2);
+ const status = path.join(f.runtimeDir, '.fanservice-video-status');
  f.state.video_session = plan.session_id;
  await f.pulse();
  await f.host.reapVideo();
@@ -241,10 +242,17 @@ test('native video retains its saved generation until the original session ends'
  assert.equal(await cached.text(), 'ach');
  offline = false;
  assert.equal(await (await fetch(urls[0] + '/open/1')).text(), 'cached');
+ assert.equal((await fetch(urls[0] + '/open/2', {method: 'HEAD'})).status, 200);
+ await f.host.reapVideo();
+ await assert.rejects(fs.stat(status), {code: 'ENOENT'});
  assert.equal(await (await fetch(urls[0] + '/open/2')).text(), 'live');
+ assert.equal(await (await fetch(urls[0] + '/open/1')).text(), 'cached');
+ await f.host.reapVideo();
+ assert.equal(await fs.readFile(status, 'utf8'), `${plan.session_id}\n1000\nreconnected\n`);
  delete f.state.video_session;
  await f.pulse();
  await f.host.reapVideo();
+ assert.equal(await fs.readFile(status, 'utf8'), `${plan.session_id}\n1000\nclear\n`);
  assert.equal((await store.read()).pins[plan.session_id], undefined);
  await assert.rejects(fs.stat(snapshot.media[0].path), {code: 'ENOENT'});
  assert.equal((await fetch(urls[0] + '/open/3')).status, 404);
