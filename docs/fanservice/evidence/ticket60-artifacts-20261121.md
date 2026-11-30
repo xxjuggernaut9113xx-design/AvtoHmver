@@ -486,6 +486,22 @@ code 0 and stopped the isolated emulator and ADB server. This verifies
 a version-to-version debug upgrade for the two named artifacts on
 API 35. Physical-device upgrade and release signing remain open.
 
+The same APK pair also passed an interrupted-upgrade trial on API 35.
+After verifying the seeded data across a 0.3.10 restart, the harness
+installed the exact 0.3.11 candidate with `adb install -r`. It observed
+the app-private migration state and ran `adb shell am force-stop
+org.fanservice.viewer` while the persisted phase was `exporting`. The
+phase was still `exporting` after the process stopped. Relaunch opened
+the HTTPS compatibility Library and reported that the prior migration
+was interrupted. The original owned and enabled pack, device ID,
+settings, local image, downloaded snapshot, and durable pin were usable
+there, with both image hashes matching the legacy baseline. Activating
+the visible Retry migration control completed the export and restore.
+The HTTP Library retained all those records and the matching hashes.
+The test exited with code 0 and stopped the emulator and its dedicated
+ADB server. This trial covers an export interruption. Interruption
+during import and quota pressure still require current-artifact runs.
+
 ## Installed original Windows game full session
 
 On 2026-11-28, the disposable v0.05.1 Hotfix Public fixture prepared
