@@ -54,6 +54,21 @@ the checkpoint cleared. Three of the five frozen media IDs returned
 HTTP 206 in gameplay. No page errors occurred, and the browser and
 fixture Server exited.
 
+The same rebuilt Server and staged Web assets passed a separate offline
+Classic run. All 139 staged static files matched the `10582159` source
+archive byte for byte. Headless Edge used the normal Download snapshot
+control to save five neutral clips and confirmed that the service worker
+cached the player. The harness stopped the owned Server and verified
+its loopback listener was closed. In a new tab in the same browser
+profile, the cached library opened through the service worker. The
+normal Play saved snapshot control opened the player, and all five
+frozen members used local Blob URLs. The video decoder reported a frame
+size and advancing playback time. Holding Finish settled Classic at
+100 strokes and 176.91 seconds, with one saved session, one win, the
+checkpoint cleared, and all five expected members. The browser and
+fixture Server exited. This verifies offline playback after reopening
+the Web app in the same browser profile.
+
 ## Windows native mod lifecycle
 
 The actual runtime installer identified `v0051-hotfix-public-a8f46896`
