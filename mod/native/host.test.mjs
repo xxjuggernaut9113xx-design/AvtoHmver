@@ -8,6 +8,7 @@ import {NativeCompanionHost} from './host.mjs';
 import {nativeBuildConfig,DEFAULT_NATIVE_BUILD} from './game-identity.mjs';
 import {sealConnection} from './sealed-test.mjs';
 import {createHash} from 'node:crypto';
+import {syncBuiltinESMExports} from 'node:module';
 import {VIDEO_LIBRARY_HEADER} from './video-relay.mjs';
 const pack={id:'custom:test',name:'Synthetic',description:'Neutral fixture',library_id:'library-one',unlock_cost:1,selection:{ids:[1],rules:[]}};
 const music={protocol:1,library_id:'library-one',track_id:1,recording_id:'sha1:'+'a'.repeat(40),duration:12,native_stream_url:'/api/music/tracks/1/stream?native=true',beatmap:{meta:{duration:12,bpm:120},beats:[{time:0,type:'stroke'},{time:1,type:'rest'}],events:[]}};
@@ -319,6 +320,54 @@ test('a heartbeat replaced during an open is checked again without losing its le
  f.state.save_address = '303';
  await f.pulse();
  assert.equal((await fetch(urls[0] + '/open/2')).status, 410);
+});
+
+test('a heartbeat unlinked after opening is retried, while a hardlinked heartbeat revokes the lease', async t => {
+ const f = await videoFixture(t, async (url, {method}) => {
+  if (String(url).includes('/resolve')) return json({library_id: pack.library_id, media: resolvedVideos});
+  return new Response(method === 'HEAD' ? null : 'live', {headers: {[VIDEO_LIBRARY_HEADER]: pack.library_id}});
+ });
+ t.after(() => f.host.closeVideoRelay());
+ const {plan, urls} = await issueVideoCommand(f);
+ f.state.video_session = plan.session_id;
+ await f.pulse();
+
+ const heartbeat = path.join(f.runtimeDir, '.fanservice-companion.state');
+ const incoming = path.join(f.runtimeDir, 'replacement-heartbeat');
+ await fs.writeFile(incoming, JSON.stringify(f.state));
+ const open = fs.open;
+ let replaced = false;
+ fs.default.open = async (file, ...args) => {
+  const handle = await open(file, ...args);
+  if (file !== heartbeat || replaced) return handle;
+  try {
+   replaced = true;
+   await fs.unlink(heartbeat);
+   await fs.rename(incoming, heartbeat);
+   assert.equal((await handle.stat()).nlink, 0);
+   return handle;
+  } catch (error) {
+   await handle.close();
+   throw error;
+  }
+ };
+ syncBuiltinESMExports();
+ let response;
+ try {
+  response = await fetch(urls[0] + '/open/1');
+ } finally {
+  fs.default.open = open;
+  syncBuiltinESMExports();
+ }
+ assert.equal(replaced, true);
+ assert.equal(response.status, 200);
+ assert.equal(await response.text(), 'live');
+
+ await fs.link(heartbeat, path.join(f.runtimeDir, 'duplicate-heartbeat-link'));
+ const blocked = await fetch(urls[0] + '/open/2');
+ assert.equal(blocked.status, 410);
+ assert.equal(await blocked.text(), '');
+ assert.equal((await fetch(urls[0] + '/open/3')).status, 404);
 });
 
 test('the gameplay heartbeat publishes and clears a confirmed Server wait', {timeout: 5000}, async t => {

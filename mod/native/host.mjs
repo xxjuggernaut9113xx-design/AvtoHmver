@@ -53,8 +53,12 @@ async function readRegular(file,maximum){
  const handle=await fs.open(file,constants.O_RDONLY|(constants.O_NOFOLLOW||0));
  try {
   const opened=await handle.stat();
-  if(opened.nlink!==1||!opened.isFile())throw Error('Opened IPC file is linked or non-regular.');
-  if(opened.ino!==before.ino||opened.dev!==before.dev){
+  // The game's remove-and-rename can unlink this handle after open.
+  // Never read it; let heartbeat readers retry the current path.
+  const sameFile=opened.ino===before.ino&&opened.dev===before.dev;
+  const unlinked=opened.isFile()&&opened.nlink===0&&sameFile;
+  if(!unlinked&&(opened.nlink!==1||!opened.isFile()))throw Error('Opened IPC file is linked or non-regular.');
+  if(unlinked||!sameFile){
    throw Object.assign(Error('IPC file was replaced while opening.'),{code:'FANSERVICE_IPC_REPLACED'});
   }
   const bytes=Buffer.alloc(maximum+1);

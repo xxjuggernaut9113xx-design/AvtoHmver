@@ -475,6 +475,17 @@ session tokens, URLs, and file paths. The relay tests distinguish a
 failed request authorization from a Server library mismatch and verify
 that both still withdraw the lease before exposing bytes.
 
+A Windows regression test reproduced one lease-loss path using real
+files and the decoder relay. It removed and replaced the heartbeat
+after the companion opened it. Windows reported zero links on the
+old handle, which caused HTTP 410 before the fix. The reader now
+discards that handle and retries the current path. The same test
+received the expected live body after replacement, then confirmed
+that a genuinely hardlinked heartbeat still returned HTTP 410 with
+an empty body followed by 404 on the revoked URL. The native suite
+passed. The earlier installed-game trace did not capture the reason
+for its revocation, so the fix still needs an original-game replay.
+
 ### Preserve the original background around imported media
 
 The user clarified that imported media should leave the original
