@@ -102,6 +102,36 @@ retained their hashes across the three operations (11 protected files).
 The installer suite passed all 28 tests, including verification that an
 oversized HUD status record remains protected and blocks updates.
 
+### Reproducible v0.05.1 mod archive and installed upgrade
+
+The Windows runtime with saved-playback and reconnect notices was tested
+from an extracted source archive of
+`c41d6f023b9926a2dfe96254d70c6761f9b5a450`. Two independent runs of
+`git archive --format=zip --output fanservice-mod-source-c41d6f02.zip c41d6f02 LICENSE mod`
+produced SHA-256
+`8c34a269bc8899eedd7a347d43be0d1af9c707bd08ba025902b9e364d44df4bb`.
+The earlier `4389e40299c63f094e734693b44f20efc30fa9c4` archive SHA-256
+was `7560ec3a85be46558651cb72263b9b21885f62634ee51403c839f2efa15e6c7b`.
+The separate CEF and decoder helpers were unsigned. Their SHA-256 values
+were `278ba5379ecc43c41fe3142d629a0ade0e1f447d5f2a102bf4f9f89fa7a04c86`
+and `6085bf39e8a052f946a0c3cff10ae529533db458e4e7f0912d5f3033806b9673`.
+The archive contains tracked mod source and the license. Installation
+uses the separately acquired exact game and pinned loader archive.
+[Runtime installation instructions](../../../mod/V005-RUNTIME-QUICKSTART.md)
+
+In an isolated game tree, the normal installer installed all 20 owned
+files from the earlier archive and upgraded from the newer one. Each
+stage matched its installer manifest. The upgrade changed exactly
+`Native/host.mjs`, `Native/video-relay.mjs`, `Scripts/main.lua`, and
+`Scripts/video_session.lua`. The normal removal command deleted all 20
+owned files and left the disabled ownership manifest. Eleven protected
+files retained their original hashes through installation, upgrade, and
+removal. They covered the game identity, loader, save, companion snapshot
+and retained protocol data. The game stayed closed during this check.
+The v0.05 Python suite passed 69 tests and skipped one test requiring
+permission to create a Windows symlink. Rendered notices and a full
+original-game session remain live acceptance checks.
+
 ## Windows Server build
 
 `cargo build --offline --locked --release -p avtohmver --bin avtohmver-server`
