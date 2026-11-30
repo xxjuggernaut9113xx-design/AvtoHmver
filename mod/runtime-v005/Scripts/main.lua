@@ -347,6 +347,68 @@ local function pollVideoHud(allowed, store, profile, identity)
     if not videoKey then startVideo(store, profile, identity) end
     if videoKey then videoHud = address; return hud end
 end
+
+-- The pinned native ECropMode value, and margins on all four edges when
+-- the imported video and viewport have the same aspect ratio.
+local scaleToFit, importedVideoScale = 2, 0.90
+local importedLayout, layoutGateReady, layoutFailed
+local function nearInset(value) return math.abs(value - importedVideoScale) < 0.0001 end
+local function isCentered(pivot) return pivot.X == 0.5 and pivot.Y == 0.5 end
+
+local function restoreImportedVideoLayout()
+    local prior = importedLayout
+    importedLayout = nil
+    if not prior then return end
+    if valid(prior.widget) then
+        local current = prior.widget.RenderTransform.Scale
+        if nearInset(current.X) and nearInset(current.Y) then prior.widget:SetRenderScale(prior.scale) end
+        if isCentered(prior.widget.RenderTransformPivot) and not isCentered(prior.pivot) then
+            prior.widget:SetRenderTransformPivot(prior.pivot)
+        end
+    end
+    if valid(prior.controller) then
+        local controller = prior.controller
+        if controller.CropModePreference == scaleToFit then controller:SetCropMode(prior.crop) end
+        if not controller.bEnableSingleLayoutBackdropFill and prior.backdrop then
+            controller:SetSingleLayoutBackdropEnabled(true)
+        end
+    end
+end
+
+local function updateImportedVideoLayout(allowed)
+    if allowed then
+        layoutGateReady, layoutFailed = true, nil
+        restoreImportedVideoLayout()
+        return
+    end
+    if not layoutGateReady or layoutFailed then return end
+    local manager = FindFirstOf('BP_GlobalManager_C')
+    local hud = valid(manager) and manager.UIManager
+    local controller = valid(hud) and hud:IsInViewport() and manager.MediaPlaybackManager
+    local widget = valid(controller) and controller.BoundScaleBox
+    local path = valid(widget) and controller:IsCurrentMediaStreamedVideo() and controller.StreamingLastVideoPath
+    local imported = path and text(path):gsub('\\', '/'):lower():match('/cockhero/extracted/fanservice%-[a-z0-9%-]+/media/[^/]+$')
+    local visibility = imported and widget:GetVisibility()
+    if not imported or visibility == 1 or visibility == 2 then restoreImportedVideoLayout(); return end
+    if importedLayout and (not valid(importedLayout.controller) or not valid(importedLayout.widget) or
+        importedLayout.controller:GetAddress() ~= controller:GetAddress() or
+        importedLayout.widget:GetAddress() ~= widget:GetAddress()) then restoreImportedVideoLayout() end
+    if not importedLayout then
+        local oldScale = widget.RenderTransform.Scale
+        local oldPivot = widget.RenderTransformPivot
+        importedLayout = {widget=widget, controller=controller, crop=controller.CropModePreference,
+            backdrop=controller.bEnableSingleLayoutBackdropFill, scale={X=oldScale.X,Y=oldScale.Y},
+            pivot={X=oldPivot.X,Y=oldPivot.Y}}
+    end
+    if controller.CropModePreference ~= scaleToFit then controller:SetCropMode(scaleToFit) end
+    if controller.bEnableSingleLayoutBackdropFill then controller:SetSingleLayoutBackdropEnabled(false) end
+    if not isCentered(widget.RenderTransformPivot) then widget:SetRenderTransformPivot({X=0.5,Y=0.5}) end
+    local current = widget.RenderTransform.Scale
+    if not nearInset(current.X) or not nearInset(current.Y) then
+        widget:SetRenderScale({X=importedVideoScale,Y=importedVideoScale})
+    end
+end
+
 local videoNoticeText = {
     waiting='Waiting for Server video…',
     saved='Playing saved snapshot',
@@ -387,6 +449,8 @@ LoopInGameThreadWithDelay(500, function()
         local store, profile, identity = context()
         if signature ~= identity or profileChanged then
             stopVideo()
+            layoutGateReady, layoutFailed = nil, nil
+            pcall(restoreImportedVideoLayout)
             detach('Original profile changed. Pending work was discarded.')
             signature = identity
             failedMenu = nil
@@ -411,6 +475,12 @@ LoopInGameThreadWithDelay(500, function()
         end
         if entry then pollEntry(); pollPanel(store) end
         local hud = pollVideoHud(allowed, store, profile, identity)
+        local layoutOk, layoutProblem = pcall(updateImportedVideoLayout, allowed)
+        if not layoutOk and not layoutFailed then
+            layoutFailed = true
+            pcall(restoreImportedVideoLayout)
+            log('Imported video layout unavailable: ' .. tostring(layoutProblem))
+        end
         local activeVideo = video and video:update(identity, videoKey)
         broker:update(profile, catalog(store), generation, epoch, activeVideo)
         if activeVideo then
@@ -429,6 +499,7 @@ LoopInGameThreadWithDelay(500, function()
         lastFailure = tostring(problem)
         if valid(owner) then failedMenu = owner:GetAddress() end
         pcall(stopVideo)
+        pcall(restoreImportedVideoLayout)
         pcall(detach, 'Native context is unavailable.')
         log('Adapter stopped its UI: ' .. lastFailure)
     end
@@ -437,6 +508,7 @@ for _, event in ipairs({'Init', 'ReloadSave'}) do
     RegisterHook('/Script/CockHero.CHPackStoreController:' .. event, function()
         profileChanged = true
         stopVideo()
+        pcall(restoreImportedVideoLayout)
     end)
 end
 

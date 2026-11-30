@@ -675,3 +675,16 @@ switching and original-pack fallback are still open.
 The exact build's `ECropMode` descriptor table at `0x14d1a25c8`
 assigns `Auto` to 0, `ManualFill` to 1 and `ScaleToFit` to 2.
 The replay confirms the active value was 0 with the backdrop enabled.
+
+The single-slot video layout now uses `ScaleToFit`, disables the
+imported controller's backdrop fill, and renders the foreground at
+90 percent around its center. Both edges remain inset even when the
+video and viewport have the same aspect ratio. The change applies
+only while the native foreground controller reports a streamed file
+from a Fanservice pack. On the next original video, a hidden layout
+or menu return, it restores the prior settings. The Lua mock verifies
+the startup gate, inset, original video, hidden layout and menu
+restoration. The Windows fixture still needs a rendered comparison
+with this change. Static images and layouts with several video slots
+have separate native paths and remain open.
+[Unreal Engine widget render transforms](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/UMG/Components/UWidget?application_version=5.5)

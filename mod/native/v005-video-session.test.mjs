@@ -57,6 +57,60 @@ assert(calls==1)
  runLua('package.preload["video_session"]=function()\n'+module+'\nend\n'+suite);
 });
 
+test('the single-video layout insets imported foreground and restores the native layout on exit', () => {
+ const source=readFileSync(new URL('../runtime-v005/Scripts/main.lua',import.meta.url),'utf8');
+ const layout=source.slice(source.indexOf('local scaleToFit, importedVideoScale'),source.indexOf('local videoNoticeText'));
+ runLua(`
+local function valid(value) return value and value:IsValid() end
+local function text(value) return value end
+local widget = {
+ IsValid=function() return true end, GetAddress=function() return 10 end,
+ RenderTransform={Scale={X=1,Y=1}}, RenderTransformPivot={X=0,Y=0},
+ GetVisibility=function(self) return self.visibility end, visibility=0,
+ SetRenderScale=function(self,scale) self.RenderTransform.Scale=scale end,
+ SetRenderTransformPivot=function(self,pivot) self.RenderTransformPivot=pivot end,
+}
+local controller = {
+ IsValid=function() return true end, GetAddress=function() return 11 end,
+ IsCurrentMediaStreamedVideo=function(self) return self.streaming end,
+ streaming=true, BoundScaleBox=widget, CropModePreference=0,
+ bEnableSingleLayoutBackdropFill=true,
+ SetCropMode=function(self,mode) self.CropModePreference=mode end,
+ SetSingleLayoutBackdropEnabled=function(self,enabled) self.bEnableSingleLayoutBackdropFill=enabled end,
+}
+local hud = {IsValid=function() return true end, IsInViewport=function() return true end}
+local nativeBackground = {bEnableSingleLayoutBackdropFill=true}
+local function FindFirstOf() return {
+ IsValid=function() return true end, UIManager=hud, MediaPlaybackManager=controller, BackgroundVideoManager=nativeBackground
+} end
+${layout}
+local imported = 'E:/Fixture/CockHero/Extracted/fanservice-neutral/media/neutral.mp4'
+controller.StreamingLastVideoPath=imported
+updateImportedVideoLayout(false)
+assert(widget.RenderTransform.Scale.X==1 and controller.bEnableSingleLayoutBackdropFill)
+updateImportedVideoLayout(true)
+updateImportedVideoLayout(false)
+assert(widget.RenderTransform.Scale.X==0.9 and widget.RenderTransform.Scale.Y==0.9)
+assert(widget.RenderTransformPivot.X==0.5 and widget.RenderTransformPivot.Y==0.5)
+assert(controller.CropModePreference==2 and not controller.bEnableSingleLayoutBackdropFill)
+assert(nativeBackground.bEnableSingleLayoutBackdropFill)
+controller.StreamingLastVideoPath='E:/Fixture/CockHero/Content/Movies/original.mp4'
+updateImportedVideoLayout(false)
+assert(widget.RenderTransform.Scale.X==1 and widget.RenderTransformPivot.X==0)
+assert(controller.CropModePreference==0 and controller.bEnableSingleLayoutBackdropFill)
+controller.StreamingLastVideoPath=imported
+controller.CropModePreference=1
+updateImportedVideoLayout(false)
+widget.visibility=1
+updateImportedVideoLayout(false)
+assert(controller.CropModePreference==1 and widget.RenderTransform.Scale.X==1)
+widget.visibility=0
+updateImportedVideoLayout(false)
+updateImportedVideoLayout(true)
+assert(controller.CropModePreference==1 and controller.bEnableSingleLayoutBackdropFill)
+`);
+});
+
 test('the progression hook and original gameplay HUD publish the same-profile session before arming', () => {
  const source=readFileSync(new URL('../runtime-v005/Scripts/main.lua',import.meta.url),'utf8');
  const wiring=source.slice(source.indexOf('local function setupVideo()'),source.indexOf('local videoSetup'));
