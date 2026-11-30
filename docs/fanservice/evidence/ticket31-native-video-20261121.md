@@ -518,6 +518,15 @@ the controls.
 The read-only `mod/probes/v005-media-layout.lua` probe samples both
 managers and the foreground controller's backdrop, scale, and crop
 state during gameplay. A mock verified the main-menu age gate, distinct
-source reporting, and bounded sampling. The probe has yet to run in the
-original game. A live comparison must establish which foreground widget
-obscures the original layer before changing it.
+source reporting, and bounded sampling. The probe also logs the HUD and
+each bound widget's last measured position and size in the same Slate
+coordinate space. The mock covers a full-width foreground, an inset
+foreground, and missing geometry. Use these bounds together with a
+visual comparison because cached geometry can lag by a frame and a
+widget's bounds alone do not show what it paints.
+[Unreal Engine cached geometry](https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/UMG/UWidget/GetCachedGeometry)
+[Unreal Engine geometry transforms](https://dev.epicgames.com/documentation/unreal-engine/BlueprintAPI/UserInterface/Geometry/GetAbsoluteSize?lang=en-US)
+
+The probe has yet to run in the original game. A live comparison must
+establish which foreground widget obscures the original layer before
+changing it.

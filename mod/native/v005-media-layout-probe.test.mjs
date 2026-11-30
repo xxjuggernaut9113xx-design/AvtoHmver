@@ -15,14 +15,29 @@ test('native layout sampling waits for the age gate and distinguishes foreground
       fields.IsValid = function() return true end
       return fields
     end
-    local hud = object({IsInViewport = function() return hudVisible end})
+    local hud = object({IsInViewport = function() return hudVisible end,
+      GetCachedGeometry = function() return {x=0, y=0, width=1920, height=1080} end})
+    local mediaWidth = 1920
+    local mediaWidget = object({GetCachedGeometry = function()
+      return {x=(1920-mediaWidth)/2, y=54, width=mediaWidth, height=972}
+    end})
     local foreground = object({bEnableSingleLayoutBackdropFill = true,
+      BoundWidget = mediaWidget,
       IsCurrentMediaStreamedVideo = function() return true end,
       StreamingLastVideoPath = 'fixture/Extracted/fanservice-neutral/synthetic.mp4'})
     local background = object({IsCurrentMediaStreamedVideo = function() return true end,
       StreamingLastVideoPath = 'fixture/Content/Movies/original.mp4'})
     local manager = object({UIManager = hud, MediaPlaybackManager = foreground, BackgroundVideoManager = background})
     function FindFirstOf() return manager end
+    local slate = object({
+      GetAbsoluteSize = function(_, g) return {X=g.width, Y=g.height} end,
+      GetLocalTopLeft = function() return {X=0, Y=0} end,
+      LocalToAbsolute = function(_, g, p) return {X=g.x+p.X, Y=g.y+p.Y} end
+    })
+    function StaticFindObject(path)
+      assert(path == '/Script/UMG.Default__SlateBlueprintLibrary')
+      return slate
+    end
     function LoopInGameThreadWithDelay(_, callback) sample = callback end
     function dofile() return {evaluate = function() return allowed end} end
     print = function(record) table.insert(records, record) end
@@ -39,11 +54,21 @@ test('native layout sampling waits for the age gate and distinguishes foreground
     assert(records[1]:find('source=fanservice-video', 1, true))
     assert(records[1]:find('source=original-video', 1, true))
     assert(records[1]:find('backdropFill=true', 1, true))
+    assert(records[1]:find('HUD bounds=0,0 1920x1080', 1, true))
+    assert(records[1]:find('bounds=0,54 1920x972', 1, true))
     assert(not records[1]:find('synthetic.mp4', 1, true), 'local filename was logged')
+    mediaWidth = 1728
+    sample()
+    assert(#records == 2)
+    assert(records[2]:find('bounds=96,54 1728x972', 1, true))
+    mediaWidget.GetCachedGeometry = function() error('not yet painted') end
+    sample()
+    assert(#records == 3)
+    assert(records[3]:find('bounds=unavailable', 1, true))
     now = 302
     foreground.bEnableSingleLayoutBackdropFill = false
     sample()
-    assert(#records == 1, 'probe ran past its sample window')
+    assert(#records == 3, 'probe ran past its sample window')
   `;
   const status = lauxlib.luaL_dostring(state, to_luastring(script));
   const message = status === lua.LUA_OK ? '' : to_jsstring(lua.lua_tostring(state, -1));

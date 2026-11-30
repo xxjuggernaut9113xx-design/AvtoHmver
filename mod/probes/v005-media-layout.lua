@@ -4,6 +4,7 @@ local source = debug.getinfo(1, 'S').source:sub(2):gsub('\\', '/')
 local mods = assert(source:match('^(.*)/[^/]+/Scripts/[^/]+$'))
 local guard = dofile(mods .. '/FanserviceV005/Scripts/menu_guard.lua')
 local ready, expired, deadline, previous = false, false, nil, nil
+local slate
 
 local function valid(value)
     local ok, result = pcall(function() return value:IsValid() end)
@@ -31,13 +32,26 @@ local function text(value)
     return type(stringValue) == 'string' and stringValue or '?'
 end
 
+local function bounds(object)
+    if not valid(slate) then return 'unavailable' end
+    local ok, result = pcall(function()
+        local geometry = object:GetCachedGeometry()
+        local size = slate:GetAbsoluteSize(geometry)
+        local position = slate:LocalToAbsolute(geometry, slate:GetLocalTopLeft(geometry))
+        if size.X > 0 and size.Y > 0 then
+            return ('%.0f,%.0f %.0fx%.0f'):format(position.X, position.Y, size.X, size.Y)
+        end
+    end)
+    return ok and result or 'unavailable'
+end
+
 local function widget(object)
     if not valid(object) then return 'unavailable' end
     local parent = call(object, 'GetParent')
     local size = call(object, 'GetDesiredSize')
-    return ('%s@%s visibility=%s opacity=%s desiredSize=%sx%s'):format(text(name(object)), text(name(parent)),
+    return ('%s@%s visibility=%s opacity=%s desiredSize=%sx%s bounds=%s'):format(text(name(object)), text(name(parent)),
         text(call(object, 'GetVisibility')), text(call(object, 'GetRenderOpacity')),
-        text(field(size, 'X')), text(field(size, 'Y')))
+        text(field(size, 'X')), text(field(size, 'Y')), bounds(object))
 end
 
 local function mediaSource(controller)
@@ -71,7 +85,9 @@ LoopInGameThreadWithDelay(500, function()
     if not valid(manager) then return end
     local hud = field(manager, 'UIManager')
     if call(hud, 'IsInViewport') ~= true then return end
-    local record = describe('foreground', field(manager, 'MediaPlaybackManager')) .. '\n'
+    if not valid(slate) then slate = StaticFindObject('/Script/UMG.Default__SlateBlueprintLibrary') end
+    local record = 'HUD bounds=' .. bounds(hud) .. '\n'
+        .. describe('foreground', field(manager, 'MediaPlaybackManager')) .. '\n'
         .. describe('original background', field(manager, 'BackgroundVideoManager'))
     if record ~= previous then
         previous = record
