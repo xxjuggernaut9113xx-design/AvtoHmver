@@ -333,6 +333,20 @@ sentinel and empty data directory. This covers an upgrade between the
 two named current-user artifacts. A version-number change and the
 all-users lifecycle remain separate gates.
 
+A second Host trial launched the exact rebuilt executable from the
+directory installed by the current-user setup after the same in-place
+artifact upgrade. The normal native controls started a 60-second
+Progressive session with rating-matched fixture media. Pause held the
+displayed active clock at 00:21 in two observations. Resume restored
+Running and the clock advanced. The interface named `Distinct still.png`
+and eventually reported `Completed · cooldown (9s) · 84 BPM · 01:00 active`.
+File → Quit exited with code 0. The stock uninstaller removed the test
+installation and registration and preserved the post-session fixture
+file hashes. A read-only query after uninstall found exactly one new
+`native-session-v1` row with `duration_s=60`, `item_count=9` and
+`ended_state=completed`. The original Host shortcut was restored and
+verified against its backup.
+
 On 2026-11-23, the exact current-user Host installer above registered
 version 0.3.4. The installed executable matched the release hash and
 opened the isolated test library from its installed directory. Through
