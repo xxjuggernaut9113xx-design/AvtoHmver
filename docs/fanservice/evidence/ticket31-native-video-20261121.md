@@ -486,6 +486,21 @@ an empty body followed by 404 on the revoked URL. The native suite
 passed. The earlier installed-game trace did not capture the reason
 for its revocation, so the fix still needs an original-game replay.
 
+The follow-up decoder harness used the shipped `avformat-61.dll`
+(SHA-256 `233cd46f0f5860c032d65d7bd124ae945470883b85e1d1bc248991fe8115a28e`),
+the rebuilt `10582159` Server, and the companion from `ff27f114`.
+It caused the actual remove-and-rename race on the temporary Windows
+heartbeat during the first request of each offline and reconnected
+open. On both opens, the retained handle had zero links. The decoder
+opened, read a packet, sought to eight seconds and read again from the
+saved snapshot while Server was stopped, then from the same Server
+library after restart. There were no upstream range requests during
+the snapshot open. The initial and reconnected live opens made four
+HTTP 206 range requests total. Withdrawing the active session caused
+HTTP 410 and then 404 on that URL. The Server and relay listeners
+closed. This is decoder transport evidence. It does not exercise the
+original renderer or its background, image, and reconnect-notice paths.
+
 ### Preserve the original background around imported media
 
 The user clarified that imported media should leave the original
