@@ -318,6 +318,21 @@ This run covered the current-user lifecycle with a synthetic sentinel.
 The all-users lifecycle and version-to-version upgrade with real saved
 data remain open.
 
+The current-user installers from `8b41b05d` and `10582159` also passed
+an upgrade between distinct build artifacts in fresh install directories.
+For each edition, the harness installed the baseline, verified the
+installed executable SHA-256, ran the rebuilt setup over that same
+directory, and verified the new executable SHA-256, registration, and
+shortcuts. Both builds declare version 0.3.4. The rebuilt uninstallers
+removed their respective install directories, registry entries, and
+shortcuts. At each stage, the disposable library database, configuration,
+native preferences, and a sentinel under the default app-data directory
+retained their SHA-256 hashes. The preexisting legacy Host shortcut was
+restored and matched its backup. The test removed only its default-path
+sentinel and empty data directory. This covers an upgrade between the
+two named current-user artifacts. A version-number change and the
+all-users lifecycle remain separate gates.
+
 On 2026-11-23, the exact current-user Host installer above registered
 version 0.3.4. The installed executable matched the release hash and
 opened the isolated test library from its installed directory. Through
