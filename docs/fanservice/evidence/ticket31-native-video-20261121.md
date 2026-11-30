@@ -546,9 +546,14 @@ widget's bounds alone do not show what it paints.
 [Unreal Engine cached geometry](https://dev.epicgames.com/documentation/en-us/unreal-engine/API/Runtime/UMG/UWidget/GetCachedGeometry)
 [Unreal Engine geometry transforms](https://dev.epicgames.com/documentation/unreal-engine/BlueprintAPI/UserInterface/Geometry/GetAbsoluteSize?lang=en-US)
 
-The probe has yet to run in the original game. A live comparison must
-establish which foreground widget obscures the original layer before
-changing it.
+The 2026-11-29 local replay ran the probe in the original game after the
+user dismissed the age screen. While the decoder was idle, the foreground
+controller reported `Layout_Single_MainImageScaleBox`, stretch value 2 and
+`bEnableSingleLayoutBackdropFill=true`. Its `BackgroundBlurSrcImage`
+and `BackgroundBlur` widgets were both collapsed. The probe could not read
+the HUD geometry or a separate background manager in this state. A live
+comparison during decoded playback is still required to determine which
+foreground widget obscures the original layer.
 
 ### Saved snapshot and reconnect notices
 
@@ -582,3 +587,26 @@ rebuilt `10582159` Server. Heartbeat replacement was injected during the
 saved and reconnected opens. Guard invalidation revoked the lease, and
 both listeners closed. This verifies the decoder transport and snapshot
 read path without starting the original game.
+
+### Original gameplay replay and stock-pack candidate
+
+The isolated runtime from `6f5a434f` opened its in-game Fanservice panel
+and prepared the owned, enabled neutral two-video pack on the rebuilt
+`10582159` Server. The game registered both local media entries. After
+filtering, its own Classic Easy start reported `SetActiveCategory:
+Category 0 has 0 entries` and `StartPlayback: No media in pool`.
+The HUD advanced past two minutes with a blank foreground, and the
+relay received no decoder requests. An original layout change and
+manual media swap did not start the decoder. The outage launcher
+therefore left Server online. After returning to the main menu,
+the isolated game, companion and Server closed.
+
+During the replay, the original store logged `Base_Game_CG` in the
+fixture profile's unlocked and enabled lists. Its enumerated installed
+catalog contained only the two Fanservice packs. The same stock ID is
+embedded as UTF-16LE at file offset `0x0d222918` in the pinned game
+executable. This identifies a candidate for direct lookup, while playable
+manifest entries and disabled-pack fallback remain unverified. The
+catalog probe initially failed to unwrap a returned entry. The staged
+revision tolerates opaque entries and checks the stock ID directly.
+A Lua mock passed the age gate, opaque-entry and unlisted-ID cases.
