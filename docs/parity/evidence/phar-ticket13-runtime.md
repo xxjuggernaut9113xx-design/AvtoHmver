@@ -49,3 +49,18 @@ offline install and repair through the admin handlers, self-test, and
 disable while retaining the checkpoint. Strict Clippy passed for the
 workspace and all targets. This extends the runtime and admin evidence.
 The labeled-clip criterion still needs locally held ground truth.
+
+The evaluator can check a private ground-truth manifest before opening
+the model or checkpoint:
+
+```powershell
+python -m tests.phar_rgb_acceptance --check-manifest --labeled-manifest <private-manifest.json>
+```
+
+This check requires entries for all 17 worker labels and `neutral`.
+It rejects missing, empty or unreadable files and duplicate clip bytes.
+The output gives label counts without paths, and explicitly reports
+`accuracy_evaluated: false`. Synthetic files exercised this path in the
+test suite. The manifest check cannot establish clip content or label
+correctness. Run the existing labeled-inference command on the actual
+ground-truth clips for acceptance.

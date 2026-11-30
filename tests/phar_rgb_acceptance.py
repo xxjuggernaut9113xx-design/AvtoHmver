@@ -5,7 +5,9 @@ environment/checkpoints/timeSformer.pth and its pinned dependencies. Videos and
 checkpoint remain outside the repository. For labeled evaluation, supply a
 private --labeled-manifest JSON array of {"video": "relative/or/absolute/path",
 "label": "model-label-or-neutral"} entries. Label each clip consistently over
-the first 14 seconds. Labeled reports use clip hashes in place of file paths.
+the first 14 seconds. Run --check-manifest first to verify all required labels,
+readable files, and distinct bytes without loading the model. Labeled reports
+use clip hashes in place of file paths.
 """
 import argparse
 import contextlib
@@ -45,6 +47,27 @@ def labeled_clips(manifest, labels):
     return clips
 
 
+def check_manifest(clips, labels):
+    counts = dict.fromkeys((*labels, "neutral"), 0)
+    for label in clips.values():
+        counts[label] += 1
+    missing = [label for label, count in counts.items() if count == 0]
+    if missing:
+        raise ValueError("Missing manifest labels: " + ", ".join(missing))
+    checked = set()
+    for index, (path, label) in enumerate(clips.items(), start=1):
+        try:
+            if not path.is_file() or path.stat().st_size == 0:
+                raise ValueError(f"Clip {index} ({label}) must be a nonempty file.")
+            digest = sha256(path)
+        except OSError:
+            raise ValueError(f"Clip {index} ({label}) could not be read.") from None
+        if digest in checked:
+            raise ValueError(f"Clip {index} ({label}) duplicates another clip's bytes.")
+        checked.add(digest)
+    return counts
+
+
 def summarize_labeled(videos, labels):
     by_label = {label: {"clips": 0, "windows": 0, "correct_top1": 0} for label in labels}
     neutral = {"clips": 0, "windows": 0, "windows_at_or_above_0_70": 0}
@@ -71,23 +94,35 @@ def summarize_labeled(videos, labels):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--environment", type=Path, required=True)
+    parser.add_argument("--environment", type=Path)
     clips = parser.add_mutually_exclusive_group(required=True)
     clips.add_argument("--video", type=Path, action="append")
     clips.add_argument("--labeled-manifest", type=Path)
+    parser.add_argument("--check-manifest", action="store_true")
     parser.add_argument("--device", choices=("cpu", "cuda:0"), default="cpu")
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--output", type=Path)
     args = parser.parse_args()
+    if args.check_manifest and not args.labeled_manifest:
+        parser.error("--check-manifest requires --labeled-manifest.")
+    if not args.check_manifest and (args.environment is None or args.output is None):
+        parser.error("Inference requires --environment and --output.")
     worker = Path(__file__).resolve().parents[1] / "workers/action_worker.py"
     spec = importlib.util.spec_from_file_location("phar_rgb_worker", worker)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     try:
         labeled = args.labeled_manifest is not None
-        clips = (labeled_clips(args.labeled_manifest, module.LABELS).items()
-                 if labeled else ((video, None) for video in args.video))
-    except (OSError, ValueError) as error:
+        labeled_inputs = labeled_clips(args.labeled_manifest, module.LABELS) if labeled else None
+        if args.check_manifest:
+            counts = check_manifest(labeled_inputs, module.LABELS)
+    except OSError as error:
+        parser.error("The labeled manifest could not be read." if labeled else str(error))
+    except ValueError as error:
         parser.error(str(error))
+    if args.check_manifest:
+        print(json.dumps({"manifest_valid": True, "accuracy_evaluated": False, "clips_by_label": counts}))
+        return 0
+    clips = labeled_inputs.items() if labeled else ((video, None) for video in args.video)
     checkpoint = args.environment / "checkpoints/timeSformer.pth"
     report = dict(device=args.device, python=sys.version, executable=sys.executable,
                   worker_sha256=sha256(worker), videos=[], accuracy_evaluated=False,
