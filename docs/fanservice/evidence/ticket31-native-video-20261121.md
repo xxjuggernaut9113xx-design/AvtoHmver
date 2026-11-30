@@ -629,3 +629,49 @@ and read again. Ending the lease closed the relay and Server listeners.
 All 116 native tests passed. This verifies save and refresh behavior
 for the mixed fixture and video decoding on the real Server. Native
 gameplay image source switching remains unverified.
+
+### Fresh-profile game replay with rendered outage and reconnect notices
+
+The prior blank run used a disposable save whose native blacklist
+contained the first test clip and whose favorites list contained the
+second. The last successful replay had two playable entries and zero
+favorites. A fresh game profile and a byte-verified copy of the
+companion snapshot removed that fixture dependency.
+
+The installed `c93862a3` runtime used the pinned v0.05.1 game and the
+rebuilt `10582159` Server. Original Unlocks enabled the neutral
+two-video pack at zero UP. The in-game panel refreshed it through
+**Save media without soundtrack**, then prepared the Server videos.
+Classic Easy started with two cards and zero favorites. The original
+store probe enumerated two Fanservice packs and zero original packs.
+Direct lookup of `Base_Game_CG` reported owned and enabled but returned
+no manifest and zero resolved files. This API did not expose a playable
+fallback for the stock ID.
+
+On 2026-11-30 at 04:15:15.124 UTC the launcher stopped the fixture
+Server. The relay returned HTTP 206 with the offline source for both
+frozen IDs, 111 and 112. On the original HUD at 27 of 100 strokes,
+“Playing saved snapshot” appeared over a rendered neutral video frame.
+The same library was reachable again at 04:15:55.254 UTC. The next
+normal media transition opened ID 112 live at 04:15:58.732 UTC and
+the original HUD showed “Server video restored” at 32 of 100 strokes.
+ID 111 also returned to HTTP 206 from live Server on open 18.
+The notice was gone by 76 of 100 strokes and the native video was
+still rendering. In the finish window, the original end action produced
+Victory at 3:15 with 126 strokes, 124 XP and 17 UP. Across the run, the
+trace contained 43 live and eight offline HTTP 206 responses and only
+the two frozen IDs. The game, companion and Server exited. The saved
+snapshot remained with zero active pins.
+
+The original renderer showed the portrait video in `MainImage` and
+filled both side margins with a blurred copy of the video. During
+playback the bound `BackgroundBlurSrcImage` and `BackgroundBlur` became
+visible with single-layout backdrop fill enabled. The separate native
+background manager and cached Slate geometry were unavailable to the
+probe. This demonstrates the imported backdrop that currently covers
+the original background. The scoped background change, native image
+switching and original-pack fallback are still open.
+
+The exact build's `ECropMode` descriptor table at `0x14d1a25c8`
+assigns `Auto` to 0, `ManualFill` to 1 and `ScaleToFit` to 2.
+The replay confirms the active value was 0 with the backdrop enabled.

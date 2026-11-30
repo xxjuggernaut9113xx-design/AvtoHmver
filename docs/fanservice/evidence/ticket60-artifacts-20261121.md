@@ -129,8 +129,15 @@ files retained their original hashes through installation, upgrade, and
 removal. They covered the game identity, loader, save, companion snapshot
 and retained protocol data. The game stayed closed during this check.
 The v0.05 Python suite passed 69 tests and skipped one test requiring
-permission to create a Windows symlink. Rendered notices and a full
-original-game session remain live acceptance checks.
+permission to create a Windows symlink.
+
+A separate full original-game run used the later `c93862a3` installed
+runtime with the rebuilt `10582159` Server. Classic Easy rendered live
+and saved videos, displayed both in-game source notices, then finished
+at Victory after 3:15 with 126 strokes, 124 XP and 17 UP. The run retained
+its saved generation and released its session pin. This is full-session
+evidence for the installed Windows mod during an outage and reconnect.
+[Live game playback evidence](ticket31-native-video-20261121.md#fresh-profile-game-replay-with-rendered-outage-and-reconnect-notices)
 
 ## Windows Server build
 
