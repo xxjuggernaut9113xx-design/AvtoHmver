@@ -142,6 +142,7 @@ export class NativeVideoRelay {
         const now = performance.now();
         return !lease.revoked && [...lease.upstreamWaits.values()].some(start => now - start >= this.#waitNoticeMs);
       },
+      isUsingSnapshot: () => !lease.revoked && lease.lastServedSource === 'offline',
       hasRecentlyReconnected: () => !lease.revoked && performance.now() < lease.reconnectedUntil,
     };
   }

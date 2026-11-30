@@ -169,6 +169,7 @@ export class NativeCompanionHost {
     if(current.state.video_session===lease.id){
      lease.activated=true;
      if(lease.hasRecentlyReconnected())notice='reconnected';
+     else if(lease.isUsingSnapshot())notice='saved';
      else if(lease.isWaitingForServer())notice='waiting';
     }
     else if(lease.activated)lease.revoke('heartbeat-session-ended');
@@ -413,7 +414,8 @@ export class NativeCompanionHost {
    // Publish the active lease before the command can be read by the game.
    const previous = this.videoLease;
    this.videoLease = {id:plan.session_id,owner,origin:plan.origin,activated:false,lastSeen:this.now(),
-    revoke:lease.revoke,isWaitingForServer:lease.isWaitingForServer,hasRecentlyReconnected:lease.hasRecentlyReconnected,
+    revoke:lease.revoke,isWaitingForServer:lease.isWaitingForServer,isUsingSnapshot:lease.isUsingSnapshot,
+    hasRecentlyReconnected:lease.hasRecentlyReconnected,
     get revoked(){return lease.revoked;}};
    try {
     await atomicFile(this.runtimeDir, '.fanservice-video-command.' + request.nonce, packet);

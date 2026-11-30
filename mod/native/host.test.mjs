@@ -233,6 +233,7 @@ test('native video retains its saved generation until the original session ends'
  f.state.video_session = plan.session_id;
  await f.pulse();
  await f.host.reapVideo();
+ await assert.rejects(fs.stat(status), {code: 'ENOENT'});
  await assert.rejects(f.call('sessionrelease', {session_id: plan.session_id}), /still holds/);
  await f.call('snapshotdelete', {pack_id: pack.id});
  assert.equal((await store.read()).pins[plan.session_id].generation, snapshot.generation);
@@ -240,11 +241,14 @@ test('native video retains its saved generation until the original session ends'
  const cached = await fetch(urls[0] + '/open/1', {headers: {Range: 'bytes=1-3'}});
  assert.equal(cached.status, 206);
  assert.equal(await cached.text(), 'ach');
+ await f.host.reapVideo();
+ const savedNotice = `${plan.session_id}\n1000\nsaved\n`;
+ assert.equal(await fs.readFile(status, 'utf8'), savedNotice);
  offline = false;
  assert.equal(await (await fetch(urls[0] + '/open/1')).text(), 'cached');
  assert.equal((await fetch(urls[0] + '/open/2', {method: 'HEAD'})).status, 200);
  await f.host.reapVideo();
- await assert.rejects(fs.stat(status), {code: 'ENOENT'});
+ assert.equal(await fs.readFile(status, 'utf8'), savedNotice);
  assert.equal(await (await fetch(urls[0] + '/open/2')).text(), 'live');
  assert.equal(await (await fetch(urls[0] + '/open/1')).text(), 'cached');
  await f.host.reapVideo();

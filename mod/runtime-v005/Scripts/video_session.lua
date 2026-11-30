@@ -107,7 +107,7 @@ function Video.new(env)
         local id, time, status = value:match('^(native%-video%-[%d%-]+)\n(%d+)\n(%l+)\n$')
         time = tonumber(time)
         if id == active.session_id and time ~= nil and time <= now and now - time <= 2 and
-            (status == 'waiting' or status == 'reconnected') then return status end
+            (status == 'waiting' or status == 'saved' or status == 'reconnected') then return status end
     end
     function self:status() return env.status() end
     return self

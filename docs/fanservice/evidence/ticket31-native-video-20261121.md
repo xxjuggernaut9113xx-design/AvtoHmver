@@ -550,15 +550,17 @@ The probe has yet to run in the original game. A live comparison must
 establish which foreground widget obscures the original layer before
 changing it.
 
-### Reconnect notice
+### Saved snapshot and reconnect notices
 
-The isolated companion test serves a saved video range while upstream is
-unavailable and keeps that decoder open on the saved bytes after an
-upstream restart. A HEAD on the next open leaves the status file absent.
-After the new open receives live video bytes, the companion publishes
-`reconnected` for the active gameplay session. An old snapshot range
-still succeeds without cancelling the newer notice. Ending gameplay
-clears the notice and releases the saved generation. The Lua test
-verifies that the HUD can read the status only for the current session
-and within its freshness window. The intended HUD text is “Server video
-restored.” Its appearance in the original game still needs a live run.
+The isolated companion test begins with no notice and serves a saved
+video range while upstream is unavailable. It publishes `saved` for the
+active gameplay session. The same decoder open stays on saved bytes
+after upstream restarts, and a HEAD on the next open leaves the saved
+notice in place. After the new open receives live video bytes, the
+companion publishes `reconnected`. An old snapshot range still succeeds
+without cancelling the newer notice. Ending gameplay clears the notice
+and releases the saved generation. The Lua test verifies that the HUD
+accepts these statuses within their freshness window and only for the
+current session. The intended HUD text is “Playing saved snapshot” and
+“Server video restored.” Their appearance in the original game still
+needs a live run.

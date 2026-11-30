@@ -347,6 +347,11 @@ local function pollVideoHud(allowed, store, profile, identity)
     if not videoKey then startVideo(store, profile, identity) end
     if videoKey then videoHud = address; return hud end
 end
+local videoNoticeText = {
+    waiting='Waiting for Server video…',
+    saved='Playing saved snapshot',
+    reconnected='Server video restored',
+}
 local function updateVideoNotice(hud)
     local ok, value = pcall(read, '.fanservice-video-status', 256)
     local kind = hud and ok and video:serverNotice(value, os.time()) or nil
@@ -363,8 +368,7 @@ local function updateVideoNotice(hud)
     local label = factory:SpawnObject(class, tree)
     assert(valid(label), 'Gameplay text widget could not be constructed.')
     videoNotice = label
-    local message = kind == 'reconnected' and 'Server video restored' or 'Waiting for Server video…'
-    label:SetText(textLibrary:Conv_StringToText(message))
+    label:SetText(textLibrary:Conv_StringToText(videoNoticeText[kind]))
     label:SetShadowOffset({X=1,Y=1})
     label:SetShadowColorAndOpacity({R=0,G=0,B=0,A=1})
     label:SetVisibility(3)
