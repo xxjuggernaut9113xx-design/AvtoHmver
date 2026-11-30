@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {createServer, get, request} from 'node:http';
-import {mkdtemp, rm, writeFile} from 'node:fs/promises';
+import {lstat, mkdtemp, rename, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {test} from 'node:test';
@@ -36,7 +36,7 @@ async function snapshotFixture(t, contents = 'offline-video') {
   const path = join(directory, '42.mp4');
   await writeFile(path, contents);
   t.after(() => rm(directory, {recursive: true, force: true}));
-  return new Map([[42, {path, bytes: Buffer.byteLength(contents), contentType: 'video/mp4'}]]);
+  return new Map([[42, {path, bytes: Buffer.byteLength(contents), contentType: 'video/mp4', identity: await lstat(path, {bigint:true})}]]);
 }
 
 test('streams fixed media ranges and forwards only selected headers', async t => {
@@ -272,6 +272,31 @@ test('serves offline HEAD and suffix ranges but keeps legacy URLs live-only', as
   const unsatisfiable = await fetch(url + '/open/1', {headers: {range: 'bytes=10-'}});
   assert.equal(unsatisfiable.status, 416);
   assert.equal(unsatisfiable.headers.get('content-range'), 'bytes */10');
+});
+
+test('rejects a replaced saved file before sending headers and recovers on a fresh live open', async t => {
+  let offline = true;
+  const origin = await upstream(t, (req, res) => {
+    if (offline) return res.writeHead(503).end();
+    res.writeHead(200, {[VIDEO_LIBRARY_HEADER]: libraryId}).end('current video');
+  });
+  const snapshot = await snapshotFixture(t, '0123456789');
+  const {url} = await setup(t, {}, origin, async () => {}, snapshot);
+  const firstOpen = url + '/open/1';
+  assert.equal(await (await fetch(firstOpen)).text(), '0123456789');
+  const file = snapshot.get(42).path;
+  await rename(file, file + '.original');
+  await writeFile(file, 'abcdefghij');
+  const rejected = await fetch(firstOpen, {headers: {range: 'bytes=2-4'}});
+  assert.equal(rejected.status, 502);
+  assert.equal(rejected.headers.get('x-fanservice-source'), null);
+  assert.equal(await rejected.text(), '');
+  assert.equal((await fetch(firstOpen)).status, 410);
+  const head = await fetch(url + '/open/2', {method: 'HEAD'});
+  assert.equal(head.status, 502);
+  assert.equal(head.headers.get('x-fanservice-source'), null);
+  offline = false;
+  assert.equal(await (await fetch(url + '/open/3')).text(), 'current video');
 });
 
 test('closes a stalled Server body without mixing bytes and lets the next open recover', {timeout: 3000}, async t => {

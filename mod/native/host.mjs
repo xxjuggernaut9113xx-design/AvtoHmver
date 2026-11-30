@@ -346,7 +346,7 @@ export class NativeCompanionHost {
   const allowed=new Set(plan.media.map(item=>item.id));
   for(const item of snapshot.media) {
    const contentType=videoTypes.get(path.extname(item.path));
-   if(item.type==='video'&&allowed.has(item.id)&&contentType)files.set(item.id,{path:item.path,bytes:item.bytes,contentType});
+   if(item.type==='video'&&allowed.has(item.id)&&contentType)files.set(item.id,{path:item.path,bytes:item.bytes,contentType,identity:item.fileIdentity});
   }
   if(!files.size)await this.releaseVideoPins();
   return files;

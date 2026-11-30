@@ -564,3 +564,21 @@ accepts these statuses within their freshness window and only for the
 current session. The intended HUD text is “Playing saved snapshot” and
 “Server video restored.” Their appearance in the original game still
 needs a live run.
+
+### A replaced snapshot fails before the relay sends saved bytes
+
+The relay now opens each saved range through the file identity captured
+when the companion verified and pinned the snapshot. The HTTP
+regression replaces the saved file with different bytes of the same
+length between ranges. The next range returns 502 with an empty body
+and no offline source header. Another request on that decoder open
+returns 410. A HEAD on a fresh open while Server is down also rejects
+the replaced file, and the next open after Server returns receives live
+bytes. All 115 native tests passed.
+
+The shipped avformat harness also opened, read, sought to eight seconds
+and read again from live, saved, and reconnected live sources using the
+rebuilt `10582159` Server. Heartbeat replacement was injected during the
+saved and reconnected opens. Guard invalidation revoked the lease, and
+both listeners closed. This verifies the decoder transport and snapshot
+read path without starting the original game.

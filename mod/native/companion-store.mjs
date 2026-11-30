@@ -58,10 +58,39 @@ async function regular(file,maximum){
  try{const opened=await handle.stat();if(opened.ino!==before.ino||opened.dev!==before.dev||!opened.isFile()||opened.nlink!==1)throw Error('Companion file changed while opening.');const buffer=Buffer.alloc(Math.min(maximum+1,opened.size+1));let size=0;for(;;){const read=await handle.read(buffer,size,buffer.length-size,null);size+=read.bytesRead;if(!read.bytesRead||size===buffer.length)break;}if(size>maximum)throw Error('Companion file exceeds its size limit.');return buffer.subarray(0,size);}finally{await handle.close();}
 }
 
-async function fileIntegrity(file,maximum){
- const before=await fs.lstat(file);if(!before.isFile()||before.isSymbolicLink()||before.nlink!==1||before.size>maximum)throw Error('Snapshot file is linked, non-regular or oversized.');
+function sameSnapshotFile(left,right){
+ return left.dev===right.dev&&left.ino===right.ino&&left.size===right.size&&
+  left.mtimeNs===right.mtimeNs&&left.ctimeNs===right.ctimeNs&&right.isFile()&&right.nlink===1n;
+}
+
+export async function openSnapshotFile(file,maximum,expected){
+ const before=await fs.lstat(file,{bigint:true});
+ if(!before.isFile()||before.nlink!==1n||before.size>maximum||expected&&!sameSnapshotFile(expected,before)){
+  throw Error('Snapshot file is missing, changed, linked or oversized.');
+ }
  const handle=await fs.open(file,constants.O_RDONLY|(constants.O_NOFOLLOW||0));
- try{const opened=await handle.stat();if(opened.ino!==before.ino||opened.dev!==before.dev||!opened.isFile()||opened.nlink!==1)throw Error('Snapshot file changed while opening.');const buffer=Buffer.alloc(65536),digest=createHash('sha256');let size=0;for(;;){const result=await handle.read(buffer,0,buffer.length,null);if(!result.bytesRead)break;size+=result.bytesRead;if(size>maximum)throw Error('Snapshot file exceeds its size limit.');digest.update(buffer.subarray(0,result.bytesRead));}return {bytes:size,sha256:digest.digest('hex')};}finally{await handle.close();}
+ try{
+  const identity=await handle.stat({bigint:true});
+  if(!sameSnapshotFile(before,identity))throw Error('Snapshot file changed while opening.');
+  return {handle,identity};
+ }catch(error){await handle.close();throw error;}
+}
+
+async function fileIntegrity(file,maximum){
+ const {handle,identity}=await openSnapshotFile(file,maximum);
+ try{
+  const buffer=Buffer.alloc(65536),digest=createHash('sha256');
+  let size=0;
+  for(;;){
+   const result=await handle.read(buffer,0,buffer.length,null);
+   if(!result.bytesRead)break;
+   size+=result.bytesRead;
+   if(size>maximum)throw Error('Snapshot file exceeds its size limit.');
+   digest.update(buffer.subarray(0,result.bytesRead));
+  }
+  if(!sameSnapshotFile(identity,await handle.stat({bigint:true})))throw Error('Snapshot file changed while verifying.');
+  return {bytes:size,sha256:digest.digest('hex'),identity};
+ }finally{await handle.close();}
 }
 
 async function atomicJSON(directory,name,value,limit,exclusive=false){
@@ -150,6 +179,8 @@ export class CompanionStore {
   for(const item of [...snapshot.media,...(snapshot.music?[snapshot.music]:[])]){
    if(!object(item)||typeof item.file!=='string'||!/^([0-9]{6}\.(png|jpg|jpeg|gif|webp|bmp|mp4|m4v|webm|mov|mkv|avi|bin)|soundtrack\.m4a)$/.test(item.file)||!integer(item.bytes,1,this.limits.itemBytes)||!hex(item.sha256,64))throw Error('Snapshot file metadata is invalid.');
    const file=path.join(directory,item.file),actual=await fileIntegrity(file,this.limits.itemBytes);if(actual.bytes!==item.bytes||actual.sha256!==item.sha256)throw Error('Snapshot file is missing, changed or incomplete.');item.path=file;
+   // The verified file identity stays in the companion, outside the serialized snapshot.
+   Object.defineProperty(item,'fileIdentity',{value:actual.identity});
   }
   return snapshot;
  }

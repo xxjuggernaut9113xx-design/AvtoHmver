@@ -1,7 +1,7 @@
 import {randomBytes} from 'node:crypto';
 import {createServer} from 'node:http';
-import {createReadStream} from 'node:fs';
 import {pipeline} from 'node:stream/promises';
+import {openSnapshotFile} from './companion-store.mjs';
 
 const mediaHeaders = [
   'accept-ranges', 'content-length', 'content-range', 'content-type',
@@ -117,7 +117,8 @@ export class NativeVideoRelay {
         typeof libraryId !== 'string' || !/^[A-Za-z0-9._-]{1,128}$/.test(libraryId) ||
         typeof assertCurrent !== 'function' || !(snapshot instanceof Map) ||
         [...snapshot].some(([id, item]) => !allowed.has(id) || !item ||
-          typeof item.path !== 'string' || !Number.isSafeInteger(item.bytes) || item.bytes < 0 ||
+          typeof item.path !== 'string' || !Number.isSafeInteger(item.bytes) || item.bytes <= 0 ||
+          item.identity?.size !== BigInt(item.bytes) ||
           typeof item.contentType !== 'string' || !item.contentType || /[\r\n]/.test(item.contentType))) {
       throw new Error('Invalid native video relay lease.');
     }
@@ -225,7 +226,14 @@ export class NativeVideoRelay {
     const noteSource = source => {
       if (openSequence !== undefined && request.method === 'GET') this.#noteSource(lease, openSequence, source);
     };
-    const serveSnapshot = () => this.#serveSnapshot(request, response, lease.snapshot.get(id), range, signal, noteSource);
+    const serveSnapshot = async () => {
+      try {
+        await this.#serveSnapshot(request, response, lease.snapshot.get(id), range, signal, noteSource);
+      } catch (error) {
+        if (!signal.aborted) selection.source = 'failed';
+        throw error;
+      }
+    };
     try {
       if (!await this.#check(lease) || signal.aborted) return;
       const url = new URL('/api/media/' + id + '/stream', lease.origin);
@@ -333,6 +341,15 @@ export class NativeVideoRelay {
 
   async #serveSnapshot(request, response, snapshot, range, signal, noteSource) {
     if (!snapshot || signal.aborted) return fail(response, 502);
+    const {handle} = await openSnapshotFile(snapshot.path, snapshot.bytes, snapshot.identity);
+    try {
+      if (!signal.aborted) await this.#sendSnapshot(request, response, snapshot, range, signal, noteSource, handle);
+    } finally {
+      await handle.close();
+    }
+  }
+
+  async #sendSnapshot(request, response, snapshot, range, signal, noteSource, handle) {
     let start = 0;
     let end = snapshot.bytes - 1;
     let status = 200;
@@ -359,7 +376,7 @@ export class NativeVideoRelay {
       ...(status === 206 ? {'content-range': `bytes ${start}-${end}/${snapshot.bytes}`} : {}),
     });
     if (request.method === 'HEAD' || !length) return response.end();
-    await pipeline(createReadStream(snapshot.path, {start, end}), async function* (body) {
+    await pipeline(handle.createReadStream({start, end, autoClose: false}), async function* (body) {
       for await (const chunk of body) {
         noteSource('offline');
         yield chunk;
