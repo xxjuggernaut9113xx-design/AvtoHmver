@@ -358,8 +358,27 @@ the async completion handler at preferred VA `0x148248630`. Its first
 branch checks the slot and revision before publication, and the stale
 branch logs the retained filename. The success branch takes already
 decoded dimensions and payload. This locates the existing image stale
-guard. Source selection would have to happen before this handler. The
-upstream image file open remains unidentified.
+guard.
+
+The image file read is earlier in the pinned v0.05.1 executable
+(SHA-256 `a8f46896593d8724cefb9a232db5772df48ae5731da78cfacbec82e98d040c10`).
+A read-only PE scan matched the slot-load and missing-file log
+descriptors to `0x148286110`. A bounded MSVC disassembly shows that it
+checks the local filename at `0x148286274` before capturing the filename,
+slot and revision and queuing its worker through the thunk at
+`0x148265430`. That thunk jumps to `0x148250400`. The worker invokes
+the Unreal Core file-read helper at `0x1410107e0` before image decoding.
+The preload worker at `0x1482532d0` calls the same helper. The helper's
+failure log record identifies `Misc/FileHelper.cpp` and reports a
+file-read error. The worker also has a diagnostic that directs WebP
+away from ImageWrapper and to buffered FFmpeg decoding.
+
+These preferred addresses come from the shipped executable and bounded
+instruction reads. The slot preflight, asynchronous read, and preload
+cache all matter for source selection. An HTTP URL passed to this
+ordinary static-image slot loader would still reach its local-file
+preflight. Live behavior, the WebP read boundary, and source selection
+before the stale-result guard remain unverified.
 
 ### Installed video snapshot and reconnect
 
