@@ -270,7 +270,8 @@ export class NativeCompanionHost {
   if(request.action==='snapshotdownload'){
    const current=await store.read(),pack=current.packs.find(pack=>pack.id===payload.pack_id);if(!pack)throw Error('Read and save the native companion pack definition first.');if(payload.expected_revision!==current.revision)throw Error('Companion profile changed before snapshot download.');
    const url=new URL('/api/fanservice/v1/resolve',context.origin);url.searchParams.set('selection',JSON.stringify(pack.selection));const manifest=await this.json(url,{assertCurrent});let music=null;if(payload.track_id!==undefined){if(!integer(payload.track_id,1))throw Error('Choose a positive soundtrack identity.');music=musicManifest(await this.json(new URL(`/api/fanservice/v1/music/${payload.track_id}/manifest`,context.origin),{assertCurrent}),payload.track_id);}
-   return store.downloadSnapshot(pack.id,{manifest,music,origin:context.origin,fetch:this.fetch,signal:this.stopSignal,expectedRevision:current.revision,assertCurrent});
+   return store.downloadSnapshot(pack.id,{manifest,music,origin:context.origin,fetch:this.fetch,signal:this.stopSignal,
+    expectedRevision:current.revision,assertCurrent,bindMediaLibrary:this.buildId===videoBuild});
   }
   if(request.action==='musicprepare')return this.prepareMusic(request,context,store,assertCurrent);
   if(request.action==='videoprepare')return this.prepareVideo(request,context,store,assertCurrent);

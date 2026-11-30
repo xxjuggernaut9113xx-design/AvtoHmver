@@ -30,7 +30,9 @@ select **Use Server videos next session** for an owned and enabled live
 pack, then start a session from the original game menu. The runtime
 installer retains an already installed pinned helper during updates.
 Use a Server build that confirms `x-avtohmver-library-id` on media
-responses. The companion checks that support before preparing a session.
+responses. The companion checks it before preparing a video session and
+on each image or video response when saving or refreshing a snapshot.
+An unsuccessful refresh retains the existing saved copy.
 To use a saved video copy during an outage, install the current helper
 explicitly and save the pack before preparing it. One decoder open keeps
 its source across byte ranges. The next open can try the Server again.

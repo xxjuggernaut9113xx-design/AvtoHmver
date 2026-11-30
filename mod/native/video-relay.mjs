@@ -1,7 +1,7 @@
 import {randomBytes} from 'node:crypto';
 import {createServer} from 'node:http';
 import {pipeline} from 'node:stream/promises';
-import {openSnapshotFile} from './companion-store.mjs';
+import {MEDIA_LIBRARY_HEADER as VIDEO_LIBRARY_HEADER, openSnapshotFile} from './companion-store.mjs';
 
 const mediaHeaders = [
   'accept-ranges', 'content-length', 'content-range', 'content-type',
@@ -13,7 +13,7 @@ const outageCodes = new Set([
   'ECONNREFUSED', 'ECONNRESET', 'EPIPE', 'EHOSTUNREACH', 'ENETUNREACH',
   'ETIMEDOUT', 'EAI_AGAIN', 'ENOTFOUND', 'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_SOCKET',
 ]);
-export const VIDEO_LIBRARY_HEADER = 'x-avtohmver-library-id';
+export {VIDEO_LIBRARY_HEADER};
 
 function streamOrigin(value) {
   const url = new URL(value);

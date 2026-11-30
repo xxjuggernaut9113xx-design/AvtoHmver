@@ -6,6 +6,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {DEFAULT_NATIVE_BUILD,nativeBuildConfig} from './game-identity.mjs';
 
 export const NATIVE_BUILD=DEFAULT_NATIVE_BUILD;
+export const MEDIA_LIBRARY_HEADER='x-avtohmver-library-id';
 const DEFAULTS=Object.freeze({itemBytes:256*1024*1024,totalBytes:2*1024*1024*1024,mediaCount:10000,metadataBytes:16*1024*1024,timeoutMs:120000});
 const hash=value=>createHash('sha256').update(value).digest('hex');
 const clone=value=>JSON.parse(JSON.stringify(value));
@@ -137,10 +138,16 @@ export class CompanionStore {
  async saveDefinitions(packs,{expectedRevision,assertCurrent=()=>{},preserveSnapshots=false}={}){
   const clean=sanitizeDefinitions(packs);return this._locked(async()=>{const state=await this._read();this._revision(state,expectedRevision);await assertCurrent();if(!preserveSnapshots){const keep=new Set(clean.map(pack=>pack.id)),previous=new Set(state.packs.map(pack=>pack.id));for(const [id,ref]of Object.entries(state.snapshots))if(previous.has(id)&&!keep.has(id)){state.retired.push(ref);delete state.snapshots[id];}}state.packs=clean;state.revision++;await this._write(state);await this._collect(state);return clone(state);});
  }
- async _download(file,url,{fetch,signal,total,assertCurrent,onCreated}){
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),this.limits.timeoutMs),combined=signal?AbortSignal.any([signal,controller.signal]):controller.signal;let handle;
+ async _download(file,url,{fetch,signal,total,assertCurrent,onCreated,libraryId}){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),this.limits.timeoutMs),combined=signal?AbortSignal.any([signal,controller.signal]):controller.signal;let handle,response;
   try{
-   combined.throwIfAborted();await assertCurrent();const response=await fetch(url,{signal:combined,redirect:'error',credentials:'same-origin'});if(response.status!==200)throw Error('Snapshot download failed (HTTP '+response.status+').');
+   combined.throwIfAborted();await assertCurrent();
+   const headers=libraryId?{[MEDIA_LIBRARY_HEADER]:libraryId}:undefined;
+   response=await fetch(url,{signal:combined,redirect:'error',credentials:'same-origin',headers});
+   if(libraryId&&(response.status===412||response.status===200&&response.headers.get(MEDIA_LIBRARY_HEADER)!==libraryId)){
+    throw Error('Snapshot media response did not confirm the selected Server library.');
+   }
+   if(response.status!==200)throw Error('Snapshot download failed (HTTP '+response.status+').');
    if(response.url&&new URL(response.url).origin!==url.origin)throw Error('Snapshot download changed Server origin.');
    const header=response.headers.get('content-length'),length=header===null?null:Number(header),encoding=response.headers.get('content-encoding');if(length!==null&&(!integer(length)||length>this.limits.itemBytes))throw Error('Snapshot item has an invalid or oversized content length.');
    handle=await fs.open(file,'wx',0o600);onCreated();const digest=createHash('sha256');let size=0;
@@ -148,9 +155,9 @@ export class CompanionStore {
    if(response.body)for await(const chunk of response.body)await write(chunk);else await write(new Uint8Array(await response.arrayBuffer()));
    if(!size||length!==null&&(!encoding||encoding==='identity')&&size!==length)throw Error('Snapshot download was empty or incomplete.');
    await assertCurrent();await handle.sync();return {bytes:size,sha256:digest.digest('hex')};
-  }finally{clearTimeout(timer);await handle?.close();}
+  }finally{clearTimeout(timer);if(response?.body&&!response.body.locked)void response.body.cancel().catch(()=>{});await handle?.close();}
  }
- async downloadSnapshot(id,{manifest,music=null,origin,fetch=globalThis.fetch,signal,expectedRevision,assertCurrent=()=>{}}={}){
+ async downloadSnapshot(id,{manifest,music=null,origin,fetch=globalThis.fetch,signal,expectedRevision,assertCurrent=()=>{},bindMediaLibrary=false}={}){
   if(!packId(id)||!object(manifest)||!Array.isArray(manifest.media)||!manifest.media.length||manifest.media.length>this.limits.mediaCount)throw Error('Invalid or empty snapshot manifest.');const server=safeOrigin(origin);
   return this._locked(async()=>{
    const state=await this._read();if(expectedRevision!==undefined)this._revision(state,expectedRevision);const pack=state.packs.find(pack=>pack.id===id);if(!pack||manifest.library_id!==pack.library_id||music&&music.library_id!==pack.library_id)throw Error('Snapshot manifest belongs to a different or missing library.');
@@ -160,7 +167,11 @@ export class CompanionStore {
     for(const [index,item]of manifest.media.entries()){
      if(!object(item)||!integer(item.id,1)||!['image','video'].includes(item.type)||seen.has(item.id)||!Array.isArray(item.tags)||item.tags.some(tag=>typeof tag!=='string'||tag.length>256))throw Error('Invalid or duplicate snapshot media entry.');seen.add(item.id);
      const source=mediaURL(item.url,server),extension=/\.(png|jpg|jpeg|gif|webp|bmp|mp4|m4v|webm|mov|mkv|avi)$/i.exec(item.file||'')?.[0].toLowerCase()||'.bin',filename=String(index).padStart(6,'0')+extension;
-     const integrity=await this._download(path.join(staging,filename),source,{fetch,signal,total,assertCurrent,onCreated:()=>created.push(filename)});records.push({id:item.id,type:item.type,tags:[...item.tags],file:filename,...integrity});
+     if(bindMediaLibrary&&source.href!==new URL(`/api/media/${item.id}/stream`,server).href){
+      throw Error('Snapshot media URL does not match its Server media ID.');
+     }
+     const libraryId=bindMediaLibrary?pack.library_id:undefined;
+     const integrity=await this._download(path.join(staging,filename),source,{fetch,signal,total,assertCurrent,libraryId,onCreated:()=>created.push(filename)});records.push({id:item.id,type:item.type,tags:[...item.tags],file:filename,...integrity});
     }
     let soundtrack=null;
     if(music){

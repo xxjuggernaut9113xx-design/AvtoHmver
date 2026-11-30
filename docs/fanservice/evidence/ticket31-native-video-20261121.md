@@ -610,3 +610,22 @@ manifest entries and disabled-pack fallback remain unverified. The
 catalog probe initially failed to unwrap a returned entry. The staged
 revision tolerates opaque entries and checks the stock ID directly.
 A Lua mock passed the age gate, opaque-entry and unlisted-ID cases.
+
+### Native image and video snapshot downloads confirm the library
+
+The v0.05 companion sends the selected library ID on each image and
+video snapshot request and verifies the response before opening a
+staging file. The mixed-media test saved an image and video, then
+refused a refresh whose video response named a replacement library
+and another whose video response omitted the identity. The existing
+generation and its bytes survived both attempts. The same check
+refused a manifest entry that pointed at a different media ID before
+contacting the stream route.
+
+The actual rebuilt `10582159` Server accepted the v0.05 companion's
+snapshot request for two neutral videos. The shipped decoder opened
+the live, saved and reconnected streams, read, sought to eight seconds
+and read again. Ending the lease closed the relay and Server listeners.
+All 116 native tests passed. This verifies save and refresh behavior
+for the mixed fixture and video decoding on the real Server. Native
+gameplay image source switching remains unverified.

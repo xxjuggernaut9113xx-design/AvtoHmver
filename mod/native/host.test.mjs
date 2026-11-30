@@ -78,7 +78,12 @@ test('persisted sessions require the expected build; untagged legacy sessions re
 });
 test('v005 soundtrack pins survive restart and release from their own build namespace',async t=>{
  const buildId='v0051-hotfix-public-a8f46896';
- const f=await fixture(t,async url=>String(url).includes('/resolve')?json({library_id:'library-one',media:[{id:1,type:'image',file:'sample.png',tags:['slow'],url:'/api/media/1'}]}):String(url).includes('/manifest')?json(music):new Response('neutral',{headers:{'content-length':'7'}}),{buildId});
+ const f=await fixture(t,async url=>{
+  if(String(url).includes('/resolve'))return json({library_id:'library-one',media:[{id:1,type:'image',file:'sample.png',tags:['slow'],url:'/api/media/1/stream'}]});
+  if(String(url).includes('/manifest'))return json(music);
+  const headers=String(url).includes('/api/media/')?{[VIDEO_LIBRARY_HEADER]:pack.library_id}:{};
+  return new Response('neutral',{headers});
+ },{buildId});
  await f.call('definitions',{expected_revision:0,packs:[pack]});await f.call('snapshotdownload',{pack_id:pack.id,track_id:1,expected_revision:1});const prepared=await f.call('musicprepare',{pack_id:pack.id});
  const saved=JSON.parse(await fs.readFile(path.join(f.runtimeDir,'.fanservice-music-sessions.json'),'utf8'));assert.equal(saved[prepared.command_nonce].build_id,buildId);
  const packet=await fs.readFile(path.join(f.runtimeDir,'.fanservice-music-command.'+prepared.command_nonce),'utf8'),file=new URL(decodeURIComponent(packet.split('\n')[4]));await f.call('snapshotdelete',{pack_id:pack.id});assert.ok((await fs.stat(file)).size>0);
@@ -434,6 +439,43 @@ test('native snapshot authorization requires the exact bridge receipt and retain
 });
 test('worker refuses unknown operations and linked roots',async t=>{
  const f=await fixture(t);await assert.rejects(f.call('purchase',{unlock_points:999}),/Unsupported/);const linked=path.join(f.base,'linked');await fs.symlink(f.runtimeDir,linked,process.platform==='win32'?'junction':'dir');await assert.rejects(new NativeCompanionHost({verifyBuild:false,runtimeDir:linked,gameRoot:f.gameRoot,storeRoot:path.join(f.base,'another')}).initialize(),/links/);
+});
+
+test('v005 saves images and videos only from responses that confirm the selected library', async t => {
+ const selection = {ids: [1, 2], rules: []};
+ const manifest = {library_id: pack.library_id, media: [
+  {id: 1, type: 'image', file: 'neutral.png', tags: [], url: '/api/media/1/stream'},
+  {id: 2, type: 'video', file: 'neutral.mp4', tags: [], url: '/api/media/2/stream'},
+ ]};
+ let videoLibrary = pack.library_id;
+ const requested = [];
+ const f = await fixture(t, async (url, {headers} = {}) => {
+  const route = new URL(url).pathname;
+  if (route.endsWith('/resolve')) return json(manifest);
+  requested.push(route);
+  assert.equal(headers[VIDEO_LIBRARY_HEADER], pack.library_id);
+  const library = route === '/api/media/1/stream' ? pack.library_id : videoLibrary;
+  return new Response('neutral bytes', {headers: library ? {[VIDEO_LIBRARY_HEADER]: library} : {}});
+ }, {buildId: 'v0051-hotfix-public-a8f46896'});
+ await f.call('definitions', {expected_revision: 0, packs: [{...pack, selection}]});
+ const saved = await f.call('snapshotdownload', {pack_id: pack.id, expected_revision: 1});
+ const first = await f.call('companionread');
+ assert.deepEqual(saved.media.map(item => item.type), ['image', 'video']);
+ assert.deepEqual(requested, ['/api/media/1/stream', '/api/media/2/stream']);
+ const directory = path.dirname(saved.media[0].path);
+ for (const library of ['replacement-library', null]) {
+  videoLibrary = library;
+  await assert.rejects(f.call('snapshotdownload', {pack_id: pack.id, expected_revision: first.revision}),
+   /did not confirm the selected Server library/);
+  assert.deepEqual((await f.call('companionread')).snapshots, first.snapshots);
+  assert.deepEqual(await fs.readdir(path.dirname(directory)), [saved.generation]);
+  assert.equal(await fs.readFile(saved.media[0].path, 'utf8'), 'neutral bytes');
+ }
+ const before = requested.length;
+ manifest.media[0].url = '/api/media/2/stream';
+ await assert.rejects(f.call('snapshotdownload', {pack_id: pack.id, expected_revision: first.revision}),
+  /does not match its Server media ID/);
+ assert.equal(requested.length, before);
 });
 
 
