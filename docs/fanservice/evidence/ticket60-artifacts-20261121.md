@@ -448,6 +448,29 @@ their pre-upgrade SHA-256
 The emulator and its dedicated ADB server exited. The physical
 same-signer Android upgrade and release signing checks remain open.
 
+### Current candidate upgrade trial
+
+The retained AVD did not contain the historical 0.3.10 APK listed
+above. An isolated `git archive` of `0359f716bc84d037171bb1d3334946c9128fc3c7`
+built a new HTTPS-origin 0.3.10 debug baseline using `npm ci --offline`,
+Capacitor sync, and `gradlew.bat --offline --no-daemon --max-workers=1
+:app:assembleDebug`. Android tools verified package `org.fanservice.viewer`,
+versionCode 310, and APK SHA-256
+`055fb583dd05adf646bb1e4789159e191f963658f187fc9e86502e6f7a166593`.
+Its signer certificate SHA-256 matches the `10582159` debug APK above.
+
+Two API 35 trials installed this verified 0.3.10 APK, seeded fixture
+data, then installed the exact `10582159` 0.3.11 APK in place. The
+package UID remained `10209`, the app-private marker survived, and the
+Library opened at `http://localhost`. The detailed trial verified the
+same device ID, saved snapshot, durable pin, and both image hashes
+(`0aad0fc500f42740ba1976ee01e9649164584e12e7ef672ac04bb03f013cc52c`).
+The seeded pack and settings were missing. Both were recent WebView
+localStorage writes, and both trials force-stopped the baseline before
+verifying the writes across a baseline restart. The next trial must
+establish that precondition before it can attribute the missing keys
+to the upgrade. Both trial emulators and ADB servers exited.
+
 ## Installed original Windows game full session
 
 On 2026-11-28, the disposable v0.05.1 Hotfix Public fixture prepared
