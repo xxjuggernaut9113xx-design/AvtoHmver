@@ -499,8 +499,18 @@ there, with both image hashes matching the legacy baseline. Activating
 the visible Retry migration control completed the export and restore.
 The HTTP Library retained all those records and the matching hashes.
 The test exited with code 0 and stopped the emulator and its dedicated
-ADB server. This trial covers an export interruption. Interruption
-during import and quota pressure still require current-artifact runs.
+ADB server.
+
+A separate API 35 clone repeated the same verified upgrade and
+force-stopped the exact candidate with its persisted phase at
+`importing`. The harness confirmed that phase after the stop. It did
+not measure how many writes had reached the HTTP destination. On
+relaunch the HTTPS compatibility Library again reported the interruption
+and retained the pack, settings, device identity, image bytes, saved
+snapshot, and pin. The visible Retry control reopened the HTTP Library,
+where all of those checks passed again. The runner exited with code 0
+and stopped the emulator and ADB server. A quota-pressure run and a
+stop after verifying partial destination writes remain separate checks.
 
 ## Installed original Windows game full session
 
