@@ -205,8 +205,8 @@ pointer-up events. Classic settled at 101 strokes and 187.55 seconds,
 with one saved session, one win, and the checkpoint cleared. The harness
 exited with code 0 and stopped the emulator and its ADB server. This
 verifies the installed debug APK's full session on API 35. It leaves
-release signing, the exact artifact's upgrade, and physical-device
-acceptance open.
+release signing and physical-device acceptance open. The exact
+artifact's in-place debug upgrade is covered below.
 
 ## Windows Host build
 
@@ -470,6 +470,21 @@ localStorage writes, and both trials force-stopped the baseline before
 verifying the writes across a baseline restart. The next trial must
 establish that precondition before it can attribute the missing keys
 to the upgrade. Both trial emulators and ADB servers exited.
+
+The follow-up reproduced the missing pack and settings after a
+force-stop and restart on 0.3.10, before installing 0.3.11. It then
+reseeded the fixture, sent the app to the background, waited eight
+seconds, force-stopped it, and reopened 0.3.10. That restart confirmed
+the complete pack and settings, device ID, both media hashes, saved
+snapshot, and durable pin. `adb install -r` then installed the exact
+rebuilt 0.3.11 APK. The installed base digest matched the candidate,
+UID remained `10209`, and the original app-private marker survived.
+After the HTTPS-to-HTTP migration the Library opened with the same
+pack, ownership, enablement, device identity, settings, snapshot and
+pin. Both image hashes matched the baseline. The runner exited with
+code 0 and stopped the isolated emulator and ADB server. This verifies
+a version-to-version debug upgrade for the two named artifacts on
+API 35. Physical-device upgrade and release signing remain open.
 
 ## Installed original Windows game full session
 
