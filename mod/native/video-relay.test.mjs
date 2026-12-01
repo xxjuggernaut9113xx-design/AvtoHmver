@@ -301,8 +301,11 @@ test('rejects a replaced saved file before sending headers and recovers on a fre
 
 test('closes a stalled Server body without mixing bytes and lets the next open recover', {timeout: 3000}, async t => {
   let stalled = true;
+  let attempts = 0;
   const serverClosed = Promise.withResolvers();
   const origin = await upstream(t, (req, res) => {
+    attempts++;
+    if (stalled && attempts > 1) return res.writeHead(503).end();
     res.writeHead(206, {[VIDEO_LIBRARY_HEADER]: libraryId,
       'content-range': 'bytes 0-7/8', 'content-length': '8'});
     if (stalled) {
@@ -320,9 +323,15 @@ test('closes a stalled Server body without mixing bytes and lets the next open r
   assert.equal(response.headers['x-fanservice-source'], 'live');
   assert.equal(response.complete, false);
   assert.equal(Buffer.concat(chunks).toString(), '0123');
+  assert.equal((await fetch(url + '/open/1', {headers: {range: 'bytes=4-'}})).status, 410);
+  assert.equal(attempts, 1);
+
+  const saved = await fetch(url + '/open/2', {headers: {range: 'bytes=0-'}});
+  assert.equal(saved.headers.get('x-fanservice-source'), 'offline');
+  assert.equal(await saved.text(), 'abcdefgh');
 
   stalled = false;
-  const recovered = await fetch(url + '/open/2', {headers: {range: 'bytes=0-'}});
+  const recovered = await fetch(url + '/open/3', {headers: {range: 'bytes=0-'}});
   assert.equal(recovered.headers.get('x-fanservice-source'), 'live');
   assert.equal(await recovered.text(), '01234567');
 });

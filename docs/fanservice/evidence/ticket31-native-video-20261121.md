@@ -724,3 +724,11 @@ the check. The asset placement was confined to the disposable profile.
 The second screen is retained locally under
 `.test-tmp/ticket33-clean-profile-replay/original-background-around-imported-video.jpg`
 (SHA-256 `029bc3b7955a026545cf457af73466732fede23d8c1755b13016337a8472896e`).
+
+The relay regression suite also exercised a Server that sent valid
+range headers and four bytes, then stalled. The relay closed that
+partial response and rejected another range for the same decoder open
+with HTTP 410 without contacting the Server. The next open received the
+saved bytes during the outage, and a subsequent open returned to live
+bytes after recovery. All 117 native tests passed. These are relay-level
+results for the stalled-body case.

@@ -38,7 +38,7 @@ function fail(response, status) {
   else response.writeHead(status, {'cache-control': 'no-store'}).end();
 }
 
-async function* readLiveBody(body, controller, timeoutMs, setWaiting, onFirstChunk) {
+async function* readLiveBody(body, controller, timeoutMs, setWaiting, onFirstChunk, onUpstreamFailure) {
   const reader = body.getReader();
   const {signal} = controller;
   const cancel = () => { void reader.cancel(signal.reason).catch(() => {}); };
@@ -47,10 +47,17 @@ async function* readLiveBody(body, controller, timeoutMs, setWaiting, onFirstChu
     while (!signal.aborted) {
       // A slow consumer can pause the pipeline between reads. Only time a
       // read that is actually waiting for data from the Server.
-      const timer = setTimeout(() => controller.abort(504), timeoutMs);
+      const timer = setTimeout(() => {
+        onUpstreamFailure?.();
+        controller.abort(504);
+      }, timeoutMs);
       let chunk;
       setWaiting(true);
       try { chunk = await reader.read(); }
+      catch (error) {
+        if (!signal.aborted) onUpstreamFailure?.();
+        throw error;
+      }
       finally { clearTimeout(timer); setWaiting(false); }
       if (chunk.done || signal.aborted) return;
       onFirstChunk?.();
@@ -323,7 +330,8 @@ export class NativeVideoRelay {
       response.writeHead(upstream.status, {'cache-control': 'no-store'});
       if (request.method === 'HEAD' || !upstream.body) response.end();
       else await pipeline(readLiveBody(upstream.body, controller, this.#bodyIdleTimeoutMs, setWaiting,
-        upstream.status === 416 ? undefined : () => noteSource('live')), response, {signal});
+        upstream.status === 416 ? undefined : () => noteSource('live'),
+        selection ? () => { selection.source = 'failed'; } : undefined), response, {signal});
     } catch {
       if (!signal.aborted) fail(response, 502);
     } finally {
