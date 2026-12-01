@@ -648,6 +648,17 @@ Direct lookup of `Base_Game_CG` reported owned and enabled but returned
 no manifest and zero resolved files. This API did not expose a playable
 fallback for the stock ID.
 
+The pinned v0.05.1 Blueprint builds the foreground pool by passing
+`BP_GlobalManager.CardManager.AllCards` to `FilterMediaIntoCategoriesAsync`.
+The resulting arrays go to `MediaPlaybackManager.SetFullMediaPool`.
+The native trace in the original-background retest registered both
+neutral Fanservice files and reported two total inputs to that filter.
+The fixture inventory contained those two foreground videos and stock
+background movies. The game kept the stock ID enabled, but the
+retained catalog, card pool, and fixture files yielded no playable
+default foreground pack. Positive fallback acceptance requires an
+exact-build installation with a playable original gameplay pack.
+
 On 2026-11-30 at 04:15:15.124 UTC the launcher stopped the fixture
 Server. The relay returned HTTP 206 with the offline source for both
 frozen IDs, 111 and 112. On the original HUD at 27 of 100 strokes,

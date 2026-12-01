@@ -139,6 +139,27 @@ its saved generation and released its session pin. This is full-session
 evidence for the installed Windows mod during an outage and reconnect.
 [Live game playback evidence](ticket31-native-video-20261121.md#fresh-profile-game-replay-with-rendered-outage-and-reconnect-notices)
 
+Two independent `git archive --format=zip --output fanservice-mod-source-22488c20.zip 22488c20 LICENSE mod`
+runs for `22488c20eeca5c1fef3b2ac46f75eaa5b3aa7bd0` produced SHA-256
+`38823802fed1ab6830ceab6c8f702684964272ab99afbfaacaf9ae4973739d8c`.
+The archive is staged locally at
+`E:/avtohmver-build/ticket60-mod-22488c20-exact/fanservice-mod-source-22488c20.zip`.
+The exact-build check initially rejected the retired lifecycle fixture
+because its `.ucas` was absent. Restoring the stock archive from the
+verified isolated original-game fixture satisfied the normal compatibility
+check. The standard installer accepted an install from the `c93862a3`
+archive (SHA-256
+`fc0b48278d80da42212d23b50e20e573a87274ad482a30207588ef59feae7fa4`),
+then an upgrade from `22488c20`. Both installed manifests matched
+all 20 managed files. Only `Scripts/main.lua` changed on upgrade.
+Removal deleted all 20 files and kept the disabled ownership record.
+All 11 protected files matched their pre-install hashes. The CEF and
+decoder helpers matched the hashes recorded above and were unsigned.
+The game stayed closed during lifecycle verification. The same runtime
+revision passed 117 native tests, 28 installer tests, and the separate
+rendered original-background check.
+[Rendered original background](ticket31-native-video-20261121.md#preserve-the-original-background-around-imported-media)
+
 ## Windows Server build
 
 `cargo build --offline --locked --release -p avtohmver --bin avtohmver-server`
@@ -605,15 +626,13 @@ opened the original main menu. `PlayerSave.sav` and `ProgressionSave.sav`
 changed from their in-run hashes, and `BP_CHSaveGame.sav` kept its hash.
 The game, native companion, and fixture Server exited.
 
-The full-session run observed Finish, rewards, and the menu flow. It did
-not establish Server playback because the companion did not report an
-active video session. Separate native runs activated the video session,
-displayed both prepared videos behind the original gameplay HUD, and
-confirmed HTTP 206 ranges from Server. A controlled delay displayed and
-cleared the original gameplay HUD's “Waiting for Server video…” notice.
-Those runs and their source and artifact identities are recorded in the
-[ticket 31 evidence](ticket31-native-video-20261121.md). A full installed
-session with active Server video still needs direct evidence.
+The November 28 run verified Finish, rewards, and the menu flow. A
+controlled delay in a separate run displayed and cleared the original
+HUD's “Waiting for Server video…” notice. The later full installed
+session at `c93862a3` independently verified active Server video,
+saved playback, live playback after reconnect, and Victory. The
+source and artifact identities are recorded with each run.
+[Original HUD and full installed playback evidence](ticket31-native-video-20261121.md#fresh-profile-game-replay-with-rendered-outage-and-reconnect-notices)
 
 ## Current Rust checks
 
