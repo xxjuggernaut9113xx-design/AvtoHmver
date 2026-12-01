@@ -160,6 +160,13 @@ revision passed 117 native tests, 28 installer tests, and the separate
 rendered original-background check.
 [Rendered original background](ticket31-native-video-20261121.md#preserve-the-original-background-around-imported-media)
 
+The release workflow now stages a Windows mod source archive and its
+checksum beside the Fanservice Server artifacts when drafting a
+versioned release. A local run of the exact staging commands verified
+the checksum and ZIP integrity for 131 entries from `f87883b0`. The
+archive contained `LICENSE` and the tracked `mod` source, including the
+installer. The local run did not create a tag or start GitHub release CI.
+
 ## Windows Server build
 
 `cargo build --offline --locked --release -p avtohmver --bin avtohmver-server`

@@ -42,6 +42,7 @@ def copy_tree(source, target):
 def nsis_string(value):
     return str(value).replace('$', '$$').replace('"', '$\\"')
 
+artifacts = []
 for edition in ['Server']:
     stage = args.output / ('fanservice-' + edition.lower())
     stage.mkdir()  # Never overwrite or recursively clear an existing installation.
@@ -84,11 +85,13 @@ if($Library){Start-Process ($Server.TrimEnd('/')+'/');return}
         'Uninstall removes packaged files only; library data, profiles and downloaded snapshots are retained.\n'
         'Android/PWA parity and physical device checks are documented separately; this package does not certify them.\n')
     files = sorted(p for p in stage.rglob('*') if p.is_file())
-    with zipfile.ZipFile(stage.with_suffix('.zip'), 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
+    bundle = stage.with_suffix('.zip')
+    with zipfile.ZipFile(bundle, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
         for path in files:
             info = zipfile.ZipInfo(path.relative_to(stage).as_posix(), (2026, 10, 22, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             archive.writestr(info, path.read_bytes())
+    artifacts.append(bundle)
     if args.makensis:
         installer = args.output / f'fanservice-{edition.lower()}-setup.exe'
         lines = ['Unicode true', 'RequestExecutionLevel user', 'SetCompressor /SOLID lzma',
@@ -116,5 +119,5 @@ if($Library){Start-Process ($Server.TrimEnd('/')+'/');return}
         script.write_text('\n'.join(lines), encoding='utf-8')
         nsis_env = dict(os.environ, NSISDIR=str(args.makensis.resolve().parent))
         subprocess.run([str(args.makensis.resolve()), str(script.resolve())], check=True, env=nsis_env)
-artifacts = sorted(p for p in args.output.iterdir() if p.is_file() and p.suffix in {'.zip', '.exe', '.apk'})
-(args.output / 'SHA256SUMS.txt').write_text(''.join(hashlib.file_digest(p.open('rb'), 'sha256').hexdigest() + '  ' + p.name + '\n' for p in artifacts))
+        artifacts.append(installer)
+(args.output / 'SHA256SUMS.txt').write_text(''.join(hashlib.file_digest(p.open('rb'), 'sha256').hexdigest() + '  ' + p.name + '\n' for p in sorted(artifacts)))

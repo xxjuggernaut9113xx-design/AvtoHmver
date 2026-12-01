@@ -251,6 +251,7 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           pattern: avtohmver-*-windows
@@ -273,6 +274,14 @@ jobs:
         with:
           name: fanservice-server-windows-packages
           path: release-artifacts/fanservice
+      - name: Stage Windows mod source and checksum
+        shell: bash
+        run: |
+          mkdir -p release-artifacts/fanservice
+          revision="$(git rev-parse --short HEAD)"
+          archive="fanservice-windows-mod-source-${revision}.zip"
+          git archive --format=zip --output="release-artifacts/fanservice/${archive}" HEAD LICENSE mod
+          (cd release-artifacts/fanservice && sha256sum "${archive}" > "${archive}.sha256")
       - uses: softprops/action-gh-release@v2
         with:
           draft: true

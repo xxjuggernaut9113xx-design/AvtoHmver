@@ -13,6 +13,11 @@ The installer verifies that loader
 against its archive; it does not install or replace it. No game or loader
 binaries are bundled. AAC/MP3 conversion requires an explicit FFmpeg executable.
 
+The release draft stages a `fanservice-windows-mod-source-<commit>.zip`
+and its SHA-256 checksum from the tagged commit. The archive contains
+the installer source and license. Follow the helper build instructions
+for the pinned DLLs and use your own exact game and loader installation.
+
 ## Install and run
 
 Close the game and stop any helper first. Set the game root, pinned loader ZIP
