@@ -167,6 +167,15 @@ the checksum and ZIP integrity for 131 entries from `f87883b0`. The
 archive contained `LICENSE` and the tracked `mod` source, including the
 installer. The local run did not create a tag or start GitHub release CI.
 
+Two independent mod ZIPs of `c9166c959c852f8d8013968c8364c22933ec2a34`
+matched SHA-256
+`2a2ad5741de2f7b00954e79710844baa4500d963b70ff66822d5a00fec54abf9`.
+In the pinned original-game fixture, the installer upgraded from
+`22488c20` to `c9166c95`, verified all 20 managed files, and removed
+all 20. Only `Native/video-relay.mjs` changed. All 11 protected files
+kept their original hashes. The pinned helpers remained unsigned and
+the game stayed closed.
+
 ## Windows Server build
 
 `cargo build --offline --locked --release -p avtohmver --bin avtohmver-server`
@@ -659,3 +668,10 @@ layout matrix. Viewer reported 3 passed. The worktree carried existing
 uncommitted changes to `static/fanservice/play.js` and
 `static/fanservice/run.js`, so this records the tested worktree and
 does not establish a clean final-release build.
+
+A clean `git archive` of `c9166c95` passed all 431 JavaScript tests,
+formatting, five worker protocol tests, and verification of 63 Fanservice
+assets and bundled licenses. All 139 Web files matched the previously
+tested `10582159` Server bundle byte for byte. The complete clean
+source ZIP SHA-256 was
+`00f129f09a115232104d582ef110483d06a8b44b39ce94e5bf2054a8bcc8ddfe`.
