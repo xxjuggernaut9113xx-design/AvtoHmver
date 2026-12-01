@@ -684,7 +684,32 @@ only while the native foreground controller reports a streamed file
 from a Fanservice pack. On the next original video, a hidden layout
 or menu return, it restores the prior settings. The Lua mock verifies
 the startup gate, inset, original video, hidden layout and menu
-restoration. The Windows fixture still needs a rendered comparison
-with this change. Static images and layouts with several video slots
-have separate native paths and remain open.
+restoration. Static images and layouts with several video slots have
+separate native paths and remain open.
 [Unreal Engine widget render transforms](https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/UMG/Components/UWidget?application_version=5.5)
+
+The pinned v0.05.1 game ran the installed `22488c20` mod from the
+isolated Windows fixture. At five of 100 strokes in Classic Easy,
+the neutral portrait video was centered with margins on all four
+edges. The imported blur was absent and the margins were black.
+Dynamic Backgrounds was on. The original game log recorded zero
+background packs, selected `Default`, and could not resolve
+`normalbeatbackgroundloop.mp4`. The stock file was present under
+`CockHero/Content/Movies`. This run verifies the video inset and
+blur removal.
+
+The retest copied the game's own `normalbeatbackgroundloop.mp4` and
+`temptationbackgroundloop.mp4` into the isolated user profile's
+`Saved/Backgrounds/Default` directory, with each SHA-256 verified
+against its source under `CockHero/Content/Movies`. The original
+background manager selected `Default` and loaded the normal loop
+from that directory at 04:18:47.845 UTC on December 1, 2026. Live
+screens at five and eleven of 100 strokes showed the moving pastel
+background on all four sides of the two different neutral portrait
+videos. The native log also selected the stock temptation loop at
+04:19:24.696 UTC. The game, Server and companion were closed after
+the check. The asset placement was confined to the disposable profile.
+
+The second screen is retained locally under
+`.test-tmp/ticket33-clean-profile-replay/original-background-around-imported-video.jpg`
+(SHA-256 `029bc3b7955a026545cf457af73466732fede23d8c1755b13016337a8472896e`).
