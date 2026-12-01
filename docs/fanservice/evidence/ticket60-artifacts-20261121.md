@@ -208,6 +208,20 @@ each installer also matched the committed source, with manifest SHA-256
 Authenticode reported the binary and both installers as unsigned.
 These rebuilt packages still need installed lifecycle testing.
 
+The next Windows Server candidate was compiled from the clean
+`c9166c959c852f8d8013968c8364c22933ec2a34` source ZIP with the same
+locked release command and Rust 1.98.0 MSVC. Its files are staged under
+`E:/avtohmver-build/ticket60-windows-c9166c95/server`.
+
+- Server executable SHA-256 `76ca7e44ce467b8d4cab3414518a3d97b2514b1ec90df204cf6d311e0739b9a0`
+- Current-user installer SHA-256 `a9fe7132f0ab30677cb1370277226300e5b8530168681bf7f469a958c2154d0b`
+- All-users installer SHA-256 `c6051337b6a67102562e2ea598c9b7657ba75c4d954d57eeecfd0a0418c83f7a`
+
+Both NSIS archives passed 7-Zip integrity testing. Each extracted binary
+matched the Server executable, and its 139 static files matched the
+clean source byte for byte. Authenticode reported all three files as
+unsigned. The formal installed Server lifecycle remains open.
+
 The staged executable ran with disposable configuration and library
 directories. `/api/system/info` reported Server `0.3.4`. Both
 `/fanservice/` and `/api/fanservice/v1/capabilities` returned HTTP 200.
