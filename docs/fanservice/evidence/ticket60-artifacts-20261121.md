@@ -329,6 +329,35 @@ artifact's in-place debug upgrade is covered below.
 
 ## Windows Host build
 
+The `c9166c95` clean-source release build also produced Windows Host
+and Viewer 0.3.4. The standard installer builder used the retained
+Windows media tools and packaged both scopes. The files and
+`artifacts.json` are staged under
+`E:/avtohmver-build/ticket60-windows-c9166c95/desktop`.
+
+- Host executable SHA-256 `a857dd7ea71b771cb10fa09be65b4a86b843f6c4955fd46f244a76532d8343fb`
+- Host current-user installer SHA-256 `c5d4fc1361c4485772dc65f49884ec406674f6be0786e1bf7645cf0b75879bbb`
+- Host all-users installer SHA-256 `52bf7eee469c151635f6b13e8a3de9a081e539dab4cb9a9db562b9eea9492d08`
+- Viewer executable SHA-256 `6615a8c63ecb5960734468ea0509a940d9229a8674bab7e89cee4b0933111166`
+- Viewer current-user installer SHA-256 `bffd0b398f95797d33ed4584e9de662c7516a7a90e39ffd28db31472d5fb34de`
+- Viewer all-users installer SHA-256 `3b849f123559438b2a2b2e1c56ee9269cec6ae6b9110451c36065d6031d6a5ec`
+
+All four installers passed 7-Zip archive integrity checks, and each
+extracted executable matched its rebuilt binary. Authenticode
+reported the executables and installers as unsigned.
+
+For current-user lifecycle acceptance, the `10582159` installers
+first installed Host and Viewer into separate isolated directories.
+The `c9166c95` installers upgraded both in place. The test checked
+the hashes of both binaries before and after the upgrade, the
+current-user registration, and the installed Start Menu shortcuts.
+Both stock uninstallers removed the installation, registration and
+test shortcuts. The disposable library database, configuration,
+preferences and default-path data sentinel kept their hashes. The
+original Host shortcut matched its backup after restoration. Both
+builds report version 0.3.4. Installed all-users lifecycle and a
+version-number-changing upgrade remain open.
+
 `cargo build --offline --locked --release -p avtohmver-desktop --bin AvtoHmver`
 passed with Rust 1.98.0 on Windows x64 MSVC from the same source archive.
 The executable reported `AvtoHmver Host 0.3.4`, was unsigned, and had
