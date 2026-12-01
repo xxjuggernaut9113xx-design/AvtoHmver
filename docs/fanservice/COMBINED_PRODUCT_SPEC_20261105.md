@@ -1,5 +1,9 @@
 # Combined AvtoHmver and Fanservice product specification
 
+## 0.4.0 acceptance scope
+
+The 2026-11-30 release scope defers the native Android app and Viewer+. APK build, signing, distribution, Android installation and upgrade, emulator checks, physical Android acceptance, and Android-only parity dependencies are outside this release gate. Shared Web/PWA behavior, physical iPhone Safari acceptance, and the other editions remain in scope. Android-specific requirements below record the deferred product scope. The [release status ledger](../parity/STATUS.md#fanservice-combined-release-gates) lists the current gates.
+
 ## Problem Statement
 
 Players and library owners need one complete product that manages and serves their media, integrates Fanservice into the original Cock Hero game on Windows, and provides faithful playable sessions through the Web app and Android app. Working components and dated test artifacts currently cover parts of this experience. Native live registration/streaming, complete gameplay fidelity, mobile interaction, combined installation and end-to-end acceptance still have gaps.

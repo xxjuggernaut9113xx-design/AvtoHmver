@@ -13,6 +13,8 @@ reduced-motion support, and the remaining parity work stay in scope.
 
 2026-11-05 scope update. The user chose one combined AvtoHmver and Fanservice release checklist. Windows game mod, Web app and Android app gameplay are included. This supersedes the earlier Cock Hero player-mode exclusion for those experiences. Original-game reconstruction remains reference material. Game support prioritizes the newest usable version, with investigation and a recorded blocker before fallback. User-facing mobile behavior is defined in [the accepted mobile plan](../fanservice/MOBILE_GAMEPLAY_PLAN_20261105.md).
 
+2026-11-30 scope update. The combined 0.4.0 release defers Android Viewer+ and the native Android app. APK build, signing, distribution, Android installation and upgrade, emulator checks, physical Android acceptance, and Android-only parity dependencies are outside this release gate. Shared Web/PWA behavior and physical iPhone Safari acceptance remain required.
+
 H, V, and S denote intended Host, Viewer, and Server applicability (`✓`),
 limited applicability (`Scoped`), or exclusion (`—`). They do not claim
 completion. The service-layer column records current extraction direction.
@@ -65,7 +67,7 @@ These gates join the included parity areas above. Each requires acceptance in it
 - [ ] Windows game mod lifecycle and gameplay, including the relocated main-menu entry, original Unlocks controls, live pack registration, frozen membership and preserved saves. Current component evidence is in [the native checkpoint](../fanservice/NATIVE_MENU_CONTINUATION_20261104.md).
 - [ ] Original-game Server media and music behavior, including live streaming, playback-clock events, pause/resume, completion and progression across the required session matrix.
 - [ ] Pack definitions, explicit offline snapshots and reviewed synchronization across applicable editions, including actual-game upload, review, apply and owned snapshot playback.
-- [ ] Web app and Android app original-gameplay fidelity, with build-bound recovered rules, fixtures and complete-session acceptance.
+- [ ] Web app original-gameplay fidelity, with build-bound recovered rules, fixtures and complete-session acceptance.
 - [ ] Mobile form-factor behavior, including both orientations, holding-hand item placement, real return edges with rollback/replay, hold-to-Finish, seek restrictions, wakefulness and three-mode vibration. See [the mobile plan](../fanservice/MOBILE_GAMEPLAY_PLAN_20261105.md).
-- [ ] Physical iPhone and Android acceptance for the applicable mobile workflows, including interruption, offline media and provider/storage failures.
-- [ ] Current Server, Windows game mod, combined Host, Web app and Android deliverables, with reproducible builds, checksums and installed upgrade/removal acceptance.
+- [ ] Physical iPhone Safari acceptance for the applicable Web/PWA workflows, including interruption, offline media and provider/storage failures.
+- [ ] Current Server, Windows game mod, combined Host, native Viewer and Web/PWA deliverables, with reproducible builds, checksums and installed upgrade/removal acceptance.
