@@ -358,6 +358,18 @@ original Host shortcut matched its backup after restoration. Both
 builds report version 0.3.4. Installed all-users lifecycle and a
 version-number-changing upgrade remain open.
 
+The exact installed `c9166c95` Host ran a 60-second Progressive
+session in a separate current-user fixture. Pause held the active
+clock at 00:02 across two observations. Resume advanced it, and
+the native checkpoint held at 00:30 until Continue. The fixture
+rendered `Distinct still.png` and reported unavailable media for a
+phase without a playable match. Host showed Completed at 01:00 and
+reported that session media stopped. File → Quit returned code 0.
+After the stock uninstall, a read-only query found exactly one new
+`native-session-v1` row with `duration_s=60`, `item_count=7` and
+`ended_state=completed`. The post-session fixture files kept their
+hashes through uninstall, and the original Host shortcut was restored.
+
 `cargo build --offline --locked --release -p avtohmver-desktop --bin AvtoHmver`
 passed with Rust 1.98.0 on Windows x64 MSVC from the same source archive.
 The executable reported `AvtoHmver Host 0.3.4`, was unsigned, and had
