@@ -222,6 +222,22 @@ matched the Server executable, and its 139 static files matched the
 clean source byte for byte. Authenticode reported all three files as
 unsigned. The formal installed Server lifecycle remains open.
 
+The rebuilt executable and 139 files extracted from its current-user
+installer served a complete Web Classic run in headless Edge. The
+browser decoded the neutral videos and recorded HTTP 206 for three
+of the five frozen IDs. Holding Finish at 100 strokes and 159.61
+seconds recorded exactly one completed session and one win and
+cleared the checkpoint. The owned browser and Server exited.
+
+The same extracted current-user package passed a separate offline
+Web Classic run. Download snapshot saved all five clips and the
+service worker cached the player. The harness stopped the owned
+Server and confirmed its port was closed, then reloaded the Web app
+and used Play saved snapshot. Edge decoded video from the saved
+generation. At 100 strokes and 185.56 seconds, the fixture recorded
+one session and one win, cleared the checkpoint, and retained all
+five frozen IDs. The browser exited after the check.
+
 The staged executable ran with disposable configuration and library
 directories. `/api/system/info` reported Server `0.3.4`. Both
 `/fanservice/` and `/api/fanservice/v1/capabilities` returned HTTP 200.
