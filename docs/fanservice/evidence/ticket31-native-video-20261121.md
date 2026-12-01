@@ -732,3 +732,11 @@ with HTTP 410 without contacting the Server. The next open received the
 saved bytes during the outage, and a subsequent open returned to live
 bytes after recovery. All 117 native tests passed. These are relay-level
 results for the stalled-body case.
+
+The follow-up used the `f87883b0` relay, the rebuilt `10582159` Server,
+and the exact game's shipped avformat 61.7.100 in a separate process.
+The demuxer opened, read a packet, sought to eight seconds and read
+another packet from live Server, the pinned saved snapshot with the
+Server listener closed, and live Server after restarting the same
+library. Invalidating gameplay revoked the lease. Both listeners
+were confirmed closed after the run. The original game stayed closed.
