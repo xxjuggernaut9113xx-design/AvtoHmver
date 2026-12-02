@@ -945,3 +945,19 @@ the standalone executables and all four installers.
 - Viewer standalone `60952e1b80345c05324425d9cae01355f86ac1e86c2d5d6f5140600d42ca0b0f`
 - Viewer current-user `1a63dc81ceeb34a3371c30b7913f7a0df457dc73bea72478fbfb020566f4e20a`
 - Viewer all-users `db452759eacab27a516f23e145a9524f766dc748222692836be8d3a840c6f841`
+
+### Tailnet preflight with the GitHub Server build
+
+The standalone `d89ddbb9` Server from run `46977826175` served the tested
+clean Web payload and a disposable neutral library. A client on the same
+PC used both the Tailnet IP and MagicDNS. Library and Fanservice returned
+HTTP 200, the PNG matched the fixture bytes, and the MP4 HEAD and leading
+and suffix byte ranges matched.
+
+The existing Tailnet HTTPS route serves a different checkout's static files.
+The test tried to add a temporary HTTPS port forwarding to the fixture's
+Viewer-only gateway. Tailscale refused the update with HTTP 401 and asked
+for Windows local administrator privileges because the existing Serve
+configuration contains a filesystem path. The existing route stayed in
+place, no test HTTPS route was added, and both fixture listeners closed.
+Physical Safari and offline service-worker acceptance are still open.
