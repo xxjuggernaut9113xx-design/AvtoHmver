@@ -24,7 +24,7 @@ const manifest={protocol:1,library_id:'music-fixture',track_id:1,recording_id:'s
    return route.fulfill({body,contentType:relative.endsWith('.js')?'application/javascript':relative.endsWith('.json')?'application/json':relative.endsWith('.html')?'text/html':relative.endsWith('.css')?'text/css':'application/octet-stream'});
   });
   await page.goto(origin+'/fanservice/play.html?library=music-fixture&track=1');
-  await page.waitForFunction(()=>!document.querySelector('#start').disabled);
+  await page.getByText('Ready. Tap Start to enable local playback and audio.',{exact:true}).waitFor();
   const guardedWindow=await page.evaluate(()=>{
    const player=run.player,priorStatus=document.querySelector('#status').textContent;
    player.hasCame=true;player.isAllowedToCum=false;
@@ -61,7 +61,7 @@ const manifest={protocol:1,library_id:'music-fixture',track_id:1,recording_id:'s
   await page.locator('#start').click();await page.waitForTimeout(350);
   const lead=await page.evaluate(()=>({remaining:musicLeadIn,strokes:state.strokes,seconds:state.seconds,position:audio.currentTime}));assert.ok(lead.remaining>1);assert.equal(lead.strokes,0);assert.equal(lead.seconds,0);assert.equal(lead.position,0);
   await page.locator('#stage').click();const pausedLead=await page.evaluate(()=>musicLeadIn);await page.waitForTimeout(300);assert.equal(await page.evaluate(()=>musicLeadIn),pausedLead);
-  await page.evaluate(()=>checkpoint(true));await page.reload();await page.waitForFunction(()=>!document.querySelector('#start').disabled);assert.ok(await page.evaluate(()=>musicLeadIn)>1);
+  await page.evaluate(()=>checkpoint(true));await page.reload();await page.getByText('Unfinished session ready. Tap Start to resume.',{exact:true}).waitFor();assert.ok(await page.evaluate(()=>musicLeadIn)>1);
   await page.evaluate(()=>{const output=document.querySelector('#status');window.windowNotices=[];new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes)if(/^Cum (Now!|Window Closed)/.test(node.textContent))window.windowNotices.push(node.textContent);}).observe(output,{childList:true});});
   await page.locator('#start').click();assert.equal(await page.evaluate(()=>audio.paused),true);
   await page.getByRole('button',{name:'Edge / E',exact:true}).click();await page.waitForFunction(()=>!run.returnEdge);

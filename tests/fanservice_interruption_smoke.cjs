@@ -28,7 +28,7 @@ const manifest={protocol:1,library_id:'music-fixture',track_id:1,recording_id:'s
    return route.fulfill({body,contentType:relative.endsWith('.js')?'application/javascript':relative.endsWith('.json')?'application/json':relative.endsWith('.html')?'text/html':relative.endsWith('.css')?'text/css':'application/octet-stream'});
   });
   await page.goto(origin+'/fanservice/play.html?library=music-fixture&track=1');
-  await page.waitForFunction(()=>!document.querySelector('#start').disabled);await page.locator('#start').click();
+  await page.getByText('Ready. Tap Start to enable local playback and audio.',{exact:true}).waitFor();await page.locator('#start').click();
   await page.waitForFunction(()=>audio.currentTime>.2);
   await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide')));
   await page.waitForFunction(()=>paused);
@@ -39,7 +39,7 @@ const manifest={protocol:1,library_id:'music-fixture',track_id:1,recording_id:'s
   assert.equal(edge.position,held.position);assert.equal(edge.event,held.event);assert.equal(edge.next,held.next);assert.equal(edge.paused,true);assert.ok(edge.strokes>held.strokes,'Real edge beats progress while the recording is paused');
   await page.getByRole('button',{name:'Edge / E',exact:true}).click();
   await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide')));
-  await page.reload();await page.waitForFunction(()=>!document.querySelector('#start').disabled);await page.locator('#start').click();
+  await page.reload();await page.getByText('Unfinished session ready. Tap Start to resume.',{exact:true}).waitFor();await page.locator('#start').click();
   await page.waitForFunction(()=>!!run.returnEdge);
   // The async Start handler pauses audio in its finally; wait for it instead
   // of asserting before it runs.
@@ -54,7 +54,7 @@ const manifest={protocol:1,library_id:'music-fixture',track_id:1,recording_id:'s
   const result=await page.evaluate(()=>({seconds:state.seconds,caption:document.querySelector('#caption').textContent,sessions:profile.progression.sessions,wins:profile.progression.wins}));
   assert.ok(result.seconds>4);assert.equal(result.caption,'Final recording boundary');assert.equal(result.sessions,1);assert.equal(result.wins,1);assert.deepEqual(errors,[]);
   await page.goto(origin+'/fanservice/play.html?library=music-fixture');
-  await page.waitForFunction(()=>!document.querySelector('#start').disabled);await page.locator('#start').click();
+  await page.getByText('Ready. Tap Start to enable local playback and audio.',{exact:true}).waitFor();await page.locator('#start').click();
   // Seed the fixture's starting inventory through its public API, then use the real controls.
   await page.evaluate(()=>{for(const [slot,type] of [7,11].entries()){run.inventory.grant(type,1,itemContext());run.inventory.equip(type,slot);}render();});
   await page.getByRole('button',{name:/Use Loot Rush/}).click();await page.getByRole('button',{name:/Use Resupply/}).click();

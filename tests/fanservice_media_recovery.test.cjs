@@ -41,8 +41,9 @@ test('active session recovers the failed media ID and returns to the same frozen
         return route.fulfill({json: {library_id: library, media: live}});
       }
       if (pathname.startsWith('/fixture/')) {
-        if (!available) {
-          if (pathname === '/fixture/3.gif') failedImageRequests++;
+        // Fail the next image, even if the previous video is still requesting data.
+        if (!available && pathname === '/fixture/3.gif') {
+          failedImageRequests++;
           return route.fulfill({status: 503, body: 'Service unavailable'});
         }
         const isImage = pathname.endsWith('.gif');

@@ -33,7 +33,11 @@ async function activate(page,button){await button.click();}
   assert.equal(await page.locator('#pool').count(),0,'automatic media selection has no manual pool selector');
   await page.waitForFunction(()=>state.lootRolls>=1,{},{timeout:45000});
   await pause(page);
-  const before=await page.evaluate(()=>({id:sessionId,run:run.export(),lastBeat,speed}));assert(before.run.state.strokes>=20);assert.equal(before.run.config.difficulty,2);assert(before.run.state.heat>10);
+  const before=await page.evaluate(()=>({id:sessionId,run:run.export(),lastBeat,speed}));
+  assert(before.run.state.strokes>=20);
+  assert.equal(before.run.config.difficulty,2);
+  // The normal difficulty's base gain is at most 0.25 per stroke.
+  assert.ok(before.run.state.heat>before.run.state.strokes*.25,'Insane strokes build heat faster than Normal');
   await page.reload();await page.getByText('Unfinished session ready. Tap Start to resume.').waitFor();
   const restored=await page.evaluate(()=>({id:sessionId,run:run.export(),lastBeat,speed}));const expectedRestored=structuredClone(before);expectedRestored.run.interrupted=true;assert.deepEqual(restored,expectedRestored);assert.equal(await page.locator('#difficulty').inputValue(),'2');
   await page.getByRole('button',{name:'Start',exact:true}).click();await pause(page);
@@ -69,13 +73,29 @@ async function activate(page,button){await button.click();}
   assert.equal(await page.evaluate(()=>state.milkingCount),2);assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem(profileKey)).progression.sessions),3);assert.deepEqual(errors,[]);
   await setFixtureSuccufrenzy(page,library,false);
   await page.goto(origin+'/fanservice/play.html?library='+encodeURIComponent(library));await page.getByText('Ready. Tap Start to enable local playback and audio.').waitFor();
-  await page.locator('#objective').selectOption('3');await page.locator('#objective-target').fill('2');await page.getByRole('button',{name:'Start',exact:true}).click();
+  await page.locator('#objective').selectOption('3');await page.locator('#objective-target').fill('5');
+  await page.evaluate(()=>{run.config.seed=7331;});
+  await page.clock.install();
+  await page.getByRole('button',{name:'Start',exact:true}).click();
   const edgeButton=page.getByRole('button',{name:'Edge / E',exact:true});await activate(page,edgeButton);assert.equal(await page.evaluate(()=>state.edges),1);
-  const continueButton=page.getByRole('button',{name:'Continue / G',exact:true});await continueButton.waitFor({timeout:5000});await activate(page,continueButton);
+  const continueButton=page.getByRole('button',{name:'Continue / G',exact:true});
+  await page.clock.runFor(3500);await activate(page,continueButton);
   await pause(page);const edgeBefore=await page.evaluate(()=>({id:sessionId,edge:state.edge,flow:state.cardFlow,edges:state.edges}));
   await page.reload();await page.getByText('Unfinished session ready. Tap Start to resume.').waitFor();const edgeRestored=await page.evaluate(()=>({id:sessionId,edge:state.edge,flow:state.cardFlow,edges:state.edges}));assert.deepEqual(edgeRestored,edgeBefore);
-  await page.getByRole('button',{name:'Start',exact:true}).click();await page.keyboard.press('e');assert.equal(await page.evaluate(()=>state.edges),2);assert.equal(await page.evaluate(()=>run.player.isAllowedToCum),true);
-  await page.getByRole('button',{name:'Hold to finish',exact:true}).press('Enter',{delay:1100});await page.waitForFunction(()=>finished);const edgeProfile=await page.evaluate(()=>JSON.parse(localStorage.getItem(profileKey)));assert.equal(edgeProfile.progression.sessions,4);assert.equal(edgeProfile.progression.lifetime_metrics.Edges,2);assert.deepEqual(errors,[]);
+  await page.getByRole('button',{name:'Start',exact:true}).click();
+  for(let count=2;count<=5;count++){
+   await page.keyboard.press('e');
+   assert.equal(await page.evaluate(()=>state.edges),count);
+   await page.clock.runFor(3500);
+   if(count<5)await activate(page,continueButton);
+  }
+  // The release window cannot open on the Edge card, even when the objective count is met.
+  assert.equal(await page.evaluate(()=>run.player.isAllowedToCum),false);
+  await page.getByRole('button',{name:'Accept Mercy',exact:true}).click();
+  await activate(page,continueButton);
+  await page.waitForFunction(()=>run.player.isAllowedToCum);
+  await page.locator('#stage').focus();await page.keyboard.down('Enter');await page.clock.runFor(1200);await page.keyboard.up('Enter');
+  await page.waitForFunction(()=>finished);const edgeProfile=await page.evaluate(()=>JSON.parse(localStorage.getItem(profileKey)));assert.equal(edgeProfile.progression.sessions,4);assert.equal(edgeProfile.progression.lifetime_metrics.Edges,5);assert.deepEqual(errors,[]);
   console.log('Live economy smoke passed: profile-readiness race, real timer beats and loot, difficulty heat, exact reward/RNG/checkpoint restore, exactly one required interruption Return Edge draw without resetting the saved ordinary draw count, profile-preserving settlement, deterministic native-fixture encounter queue completions, two actual Tribute button events, and actual E/G Edge controls with checkpoint restore and natural Edge-objective completion.');
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

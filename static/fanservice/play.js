@@ -922,7 +922,15 @@ function beginFinishHold(input){
  },1000)};
 }
 const mediaSurface=$('stage'),finishRing=$('finish-ring');
-let mediaPress=null,mediaKey=null;
+let mediaPress=null,mediaKey=null,pauseClickPending=null;
+document.addEventListener('pointerdown',()=>{pauseClickPending=null;},true);
+document.addEventListener('click',event=>{
+ if(!pauseClickPending||event.detail===0)return;
+ const {x,y,at}=pauseClickPending;
+ pauseClickPending=null;
+ if(performance.now()-at>500||Math.hypot(event.clientX-x,event.clientY-y)>4)return;
+ event.preventDefault();event.stopImmediatePropagation();
+},true);
 mediaSurface.addEventListener('pointerdown',event=>{
  if(mediaPress){mediaPress=null;cancelFinishHold();return;}
  if(!event.isPrimary||event.button!==0||!started||finished||paused)return;
@@ -941,7 +949,11 @@ mediaSurface.addEventListener('pointerup',event=>{
  if(mediaPress?.id!==event.pointerId)return;
  const tap=performance.now()-mediaPress.at<250;
  mediaPress=null;cancelFinishHold();
- if(tap&&!paused&&!finished&&!settling)$('pause').click();
+ if(tap&&!paused&&!finished&&!settling){
+  // Opening the modal can retarget the browser's compatibility click.
+  pauseClickPending={x:event.clientX,y:event.clientY,at:performance.now()};
+  $('pause').click();
+ }
 });
 for(const type of ['pointercancel','lostpointercapture'])mediaSurface.addEventListener(type,()=>{mediaPress=null;cancelFinishHold();});
 mediaSurface.addEventListener('contextmenu',event=>event.preventDefault());

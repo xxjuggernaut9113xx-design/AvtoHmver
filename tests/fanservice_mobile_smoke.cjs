@@ -1,35 +1,46 @@
 const {chromium}=require(process.env.FANSERVICE_PLAYWRIGHT_MODULE||'./browser/node_modules/playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const origin=process.env.FANSERVICE_FIXTURE_ORIGIN||'http://127.0.0.1:42169',output=process.env.FANSERVICE_SMOKE_OUTPUT||path.join(require('node:os').tmpdir(),'fanservice-mobile-smoke');fs.mkdirSync(output,{recursive:true});
-async function checkGameplayLayout(page,{landscape,insets=false}){
+async function checkGameplayLayout(page,{paused=false,insets={top:0,right:0,bottom:0,left:0}}={}){
  const geometry=await page.evaluate(()=>{
   const box=id=>document.getElementById(id).getBoundingClientRect().toJSON();
-  const button=[...document.querySelectorAll('#controls button')].map(node=>node.getBoundingClientRect().toJSON());
-  return {stage:box('stage'),beats:box('beats'),controls:box('controls'),button,
+  const buttons=[...document.querySelectorAll('#edge-action, #item-controls button')].map(node=>node.getBoundingClientRect().toJSON());
+  return {stage:box('stage'),beats:box('beats'),hud:box('session-hud'),buttons,
    fit:getComputedStyle(document.querySelector('#stage img')).objectFit,
    viewport:{width:innerWidth,height:innerHeight,document:document.documentElement.scrollWidth}};
  });
  assert.equal(geometry.fit,'contain');
- assert.ok(geometry.stage.bottom<=geometry.beats.top&&geometry.beats.bottom<=geometry.controls.top);
  assert.ok(geometry.viewport.document<=geometry.viewport.width,'No horizontal clipping');
- assert.ok(geometry.button.every(button=>button.left>=0&&button.right<=geometry.viewport.width));
- if(landscape){
-  if(!insets)assert.ok(geometry.stage.height>geometry.viewport.height/2,'Media takes most of the landscape viewport');
-  if(insets){
-   assert.ok(geometry.button.every(button=>button.left>=32&&button.right<=geometry.viewport.width-32));
-   assert.ok(geometry.controls.bottom<=geometry.viewport.height-12);
+ for(const surface of [geometry.stage,geometry.hud]){
+  assert.equal(surface.x,0);
+  assert.equal(surface.y,0);
+  assert.equal(surface.width,geometry.viewport.width);
+  assert.equal(surface.height,geometry.viewport.height);
+ }
+ assert.ok(geometry.beats.left>=insets.left&&geometry.beats.right<=geometry.viewport.width-insets.right);
+ assert.ok(geometry.beats.bottom<=geometry.viewport.height-insets.bottom&&geometry.beats.bottom>=geometry.viewport.height-20,
+  'Beat lane overlays the media near the safe bottom edge');
+ if(!paused){
+  assert.equal(geometry.buttons.length,6,'Five item slots and Edge make up the gameplay controls');
+  for(const button of geometry.buttons){
+   assert.ok(button.left>=insets.left&&button.right<=geometry.viewport.width-insets.right);
+   assert.ok(button.top>=insets.top&&button.bottom<=geometry.beats.top);
+   assert.ok(button.width>=44&&button.height>=44,'Gameplay controls meet the touch-target size');
   }
-  assert.ok(geometry.controls.bottom<=geometry.viewport.height,'Compact controls fit below landscape media');
- }else{
-  assert.ok(geometry.button.every(button=>button.height>=44),'Portrait controls meet the touch-target size');
  }
 }
 async function checkItemSide(page,side){
  const item=await page.getByRole('button',{name:/Use Spray Bottle/}).boundingBox();
- const media=await page.locator('#stage').boundingBox();
- assert.ok(item&&media);
- assert.ok(side==='left'?item.x+item.width<=media.x:item.x>=media.x+media.width);
- assert.ok(item.x>=0&&item.x+item.width<=page.viewportSize().width);
+ const edge=await page.getByRole('button',{name:'Edge / E',exact:true}).boundingBox();
+ const middle=page.viewportSize().width/2;
+ assert.ok(item&&edge);
+ assert.ok(side==='left'?item.x+item.width<=middle&&edge.x>=middle:item.x>=middle&&edge.x+edge.width<=middle,
+  'Equipped items sit opposite the holding hand and Edge');
+}
+async function pauseGameplay(page){
+ await page.locator('#stage').tap();
+ await page.getByRole('dialog',{name:'Pause menu'}).waitFor();
+ assert.equal(await page.locator('#inventory-dialog[open]').count(),0,'The pause tap must not activate a control in the dialog');
 }
 let browser;
 (async()=>{
@@ -94,6 +105,7 @@ let browser;
  await page.locator('#local-files').setInputFiles({name:'private-synthetic-phone.png',mimeType:'image/png',buffer:fs.readFileSync(path.join(__dirname,'../static/fanservice/assets/button_rectangle_flat.png'))});await page.getByRole('button',{name:'Add selected phone files'}).click();await page.getByRole('checkbox',{name:'Select local private-synthetic-phone.png'}).waitFor();
  await page.getByRole('button',{name:'Create Pack',exact:true}).click();await page.locator('#pack-name').fill('Phone-only fixture');await page.getByRole('button',{name:'Save to Unlocks'}).click();await page.getByRole('button',{name:'Enable',exact:true}).click();await page.getByRole('button',{name:'Disable',exact:true}).waitFor();assert.deepEqual(writes,[],'Phone import/pack creation must not upload media or write the Server library');
  await page.getByRole('button',{name:'Play enabled packs'}).click();
+ await page.getByText('Ready. Tap Start to enable local playback and audio.',{exact:true}).waitFor();
  const vibrationMode=page.getByRole('combobox',{name:'Gameplay vibration'});
  assert.deepEqual(await vibrationMode.locator('option').allTextContents(),['Off','Before next event','Every beat']);
  assert.equal(await vibrationMode.inputValue(),'event');
@@ -104,22 +116,36 @@ let browser;
  await page.getByRole('button',{name:'Inventory / loadout',exact:true}).click();
  await page.getByRole('button',{name:'Equip DecreaseHeat',exact:true}).click();
  await page.getByRole('button',{name:'Close inventory',exact:true}).click();
+ const itemControls=page.locator('#item-controls');
  const item=page.getByRole('button',{name:/Use Spray Bottle/});
- assert.equal(await item.isDisabled(),true);
- await checkItemSide(page,'right');
+ assert.equal(await itemControls.isHidden(),true,'Items are hidden before Start');
  await holdingHand.selectOption('right');
+ const pauseMenu=page.getByRole('dialog',{name:'Pause menu'});
+ const resume=()=>pauseMenu.getByRole('button',{name:'Resume',exact:true}).tap();
+ const wakeActive=page.getByText('Screen wakefulness is active.');
+ await page.getByRole('button',{name:'Start',exact:true}).click();await page.waitForFunction(()=>state.strokes>0);
+ await wakeActive.waitFor({state:'attached'});
+ const game=await page.evaluate(()=>({id:sessionId,media,seconds:state.seconds}));
+ await checkGameplayLayout(page);
  await checkItemSide(page,'left');
- await checkGameplayLayout(page,{landscape:false});
- const details=page.getByText('Detailed statistics',{exact:true});
+ await page.setViewportSize({width:568,height:320});
+ await checkGameplayLayout(page);
+ await checkItemSide(page,'left');
+ await pauseGameplay(page);
+ assert.equal(await itemControls.isHidden(),true,'Item controls are hidden while the pause menu is open');
+ const details=pauseMenu.getByText('Detailed statistics',{exact:true});
  assert.equal(await page.locator('#stats').isHidden(),true);
  await details.click();assert.equal(await page.locator('#stats').isVisible(),true);await details.click();
- await page.getByRole('button',{name:'Start',exact:true}).click();await page.waitForFunction(()=>state.strokes>0);
- const game=await page.evaluate(()=>({id:sessionId,media,seconds:state.seconds}));
+ await pauseMenu.getByRole('combobox',{name:'Holding hand'}).selectOption('left');
+ const pausedRun=await page.evaluate(()=>({id:sessionId,seconds:state.seconds}));
+ await page.setViewportSize({width:320,height:568});
+ await checkGameplayLayout(page,{paused:true});
+ assert.deepEqual(await page.evaluate(()=>({id:sessionId,seconds:state.seconds})),pausedRun);
+ await resume();
+ await wakeActive.waitFor({state:'attached'});
+ assert.deepEqual(await page.evaluate(()=>window.wakeEvents),['screen','release','screen']);
+ await checkItemSide(page,'right');
  await page.setViewportSize({width:568,height:320});
- await page.evaluate(()=>scrollTo(0,0));
- await checkGameplayLayout(page,{landscape:true});
- await checkItemSide(page,'left');
- await holdingHand.selectOption('left');
  await checkItemSide(page,'right');
  await page.evaluate(()=>{state.heat=40;run.inventory.grant(1,1,{});render();});
  const charges=await page.evaluate(()=>run.inventory.state(1).charges);
@@ -127,52 +153,52 @@ let browser;
  await page.waitForFunction(previous=>run.inventory.state(1).charges===previous-1,charges);
  assert.ok(await page.evaluate(()=>state.heat)<30,'Item use reached the Decrease Heat gameplay action');
  assert.deepEqual(await page.evaluate(()=>({id:sessionId,media})),{id:game.id,media:game.media});
- assert.ok(await page.evaluate(()=>state.seconds)>=game.seconds);await page.locator('#stage').click();const paused=await page.evaluate(()=>state.strokes);
- assert.equal(await item.isDisabled(),true);
- const pausedRun=await page.evaluate(()=>({id:sessionId,seconds:state.seconds}));
- await page.setViewportSize({width:320,height:568});
- await checkGameplayLayout(page,{landscape:false});
- assert.deepEqual(await page.evaluate(()=>({id:sessionId,seconds:state.seconds})),pausedRun);
+ assert.ok(await page.evaluate(()=>state.seconds)>=game.seconds);
+ await pauseGameplay(page);
+ const paused=await page.evaluate(()=>state.strokes);
  await page.setViewportSize({width:390,height:844});
  const beatVibrations=await page.evaluate(()=>window.vibrationEvents.map(event=>event.duration));
  assert.equal(beatVibrations.at(-1),0);
- assert.equal(beatVibrations.filter(duration=>duration===25).length,paused);await page.waitForTimeout(700);assert.equal(await page.evaluate(()=>state.strokes),paused);await page.getByRole('button',{name:'Resume',exact:true}).click();
+ assert.equal(beatVibrations.filter(duration=>duration===25).length,paused);
+ await page.waitForTimeout(700);assert.equal(await page.evaluate(()=>state.strokes),paused);
+ assert.deepEqual(await page.evaluate(()=>window.wakeEvents),['screen','release','screen','release']);
  const wakeChoice=page.getByRole('checkbox',{name:'Keep screen awake during play'});
- await page.getByText('Screen wakefulness is active.').waitFor();
- assert.deepEqual(await page.evaluate(()=>window.wakeEvents),['screen','release','screen']);
- await vibrationMode.selectOption('off');
- await page.getByText('Gameplay vibration is off.').waitFor();
- await wakeChoice.uncheck();
- await page.waitForFunction(()=>window.wakeEvents.at(-1)==='release');
- await page.getByText('Screen wakefulness is off.').waitFor();
- await page.evaluate(()=>{state.meter=1;render();});const finishButton=page.locator('#finish');
- await finishButton.tap();
+ await pauseMenu.getByRole('combobox',{name:'Gameplay vibration'}).selectOption('off');
+ await pauseMenu.getByText('Gameplay vibration is off.').waitFor();
+ await pauseMenu.getByRole('checkbox',{name:'Keep screen awake during play'}).uncheck();
+ await pauseMenu.getByText('Screen wakefulness is off.').waitFor();
+ await resume();
+ assert.deepEqual(await page.evaluate(()=>window.wakeEvents),['screen','release','screen','release']);
+ await page.evaluate(()=>{state.meter=1;render();});
+ await pauseGameplay(page);
  await page.waitForTimeout(1100);
- assert.doesNotMatch(await page.locator('#summary').innerText(),/Rewards saved once/);
+ assert.equal(await page.evaluate(()=>finished),false,'Brief touch pauses even when Finish is available');
+ await resume();
  const cdp=await context.newCDPSession(page);
- await finishButton.scrollIntoViewIfNeeded();
- const box=await finishButton.boundingBox(),touchPoints=[{x:box.x+box.width/2,y:box.y+box.height/2}];
+ const box=await page.locator('#stage').boundingBox(),touchPoints=[{x:box.x+box.width/2,y:box.y+box.height/2}];
+ const finishRing=page.locator('#finish-ring');
  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints});
+ await finishRing.waitFor();
  await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+ await finishRing.waitFor({state:'hidden'});
  await page.waitForTimeout(1100);
- assert.doesNotMatch(await page.locator('#summary').innerText(),/Rewards saved once/);
+ assert.equal(await page.evaluate(()=>finished),false,'Canceling the hold leaves the session running');
  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints});await page.waitForFunction(()=>document.querySelector('#summary').textContent.includes('Rewards saved once'));
  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
  const first=await page.evaluate(()=>JSON.parse(localStorage.getItem(profileKey)));assert.equal(first.progression.sessions,1);await page.reload();await page.locator('#start').waitFor();assert.equal(await page.evaluate(()=>profile.progression.sessions),1);assert.equal(await wakeChoice.isChecked(),false);await wakeChoice.check();
  assert.equal(await holdingHand.inputValue(),'left');
- await checkItemSide(page,'right');
+ assert.equal(await itemControls.isHidden(),true,'Reload returns to setup without active item controls');
  assert.equal(await vibrationMode.inputValue(),'off');await vibrationMode.selectOption('event');
  await page.goto(origin+'/fanservice/');await page.getByRole('checkbox',{name:'Select sample1.png'}).check();await page.getByRole('button',{name:'Create Pack',exact:true}).click();await page.locator('#pack-name').fill('Offline Server fixture');await page.getByRole('button',{name:'Save to Unlocks'}).click();const row=page.locator('.pack').filter({has:page.getByRole('heading',{name:'Offline Server fixture · Custom'})});await row.getByRole('button',{name:'Enable',exact:true}).click();await page.locator('#soundtrack').selectOption('1');
  await page.locator('.pack').filter({has:page.getByRole('heading',{name:'Offline Server fixture · Custom'})}).getByRole('button',{name:'Download snapshot',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#status')?.textContent.startsWith('Snapshot saved'),{timeout:30000});await page.evaluate(()=>navigator.serviceWorker.ready);await page.screenshot({path:path.join(output,'mobile-unlocks-snapshot.png'),fullPage:true});
- await context.setOffline(true);await page.locator('.pack').filter({has:page.getByRole('heading',{name:'Offline Server fixture · Custom'})}).getByRole('button',{name:'Play saved snapshot'}).click();await page.getByRole('button',{name:'Start',exact:true}).waitFor();await page.evaluate(()=>audio.muted=true);await page.getByRole('button',{name:'Start',exact:true}).click();await page.waitForFunction(()=>state.strokes>0);
- await page.locator('#stage').click();
- const pausedAudio=await page.evaluate(()=>audio.currentTime);
+ await context.setOffline(true);await page.locator('.pack').filter({has:page.getByRole('heading',{name:'Offline Server fixture · Custom'})}).getByRole('button',{name:'Play saved snapshot'}).click();await page.getByText('Ready. Tap Start to enable local playback and audio.',{exact:true}).waitFor();await page.evaluate(()=>audio.muted=true);await page.getByRole('button',{name:'Start',exact:true}).click();await page.waitForFunction(()=>state.strokes>0);
  await page.setViewportSize({width:844,height:390});
- await page.evaluate(()=>scrollTo(0,0));
- await checkGameplayLayout(page,{landscape:true});
+ await checkGameplayLayout(page);
  const insetStyle=await page.addStyleTag({content:':root{--safe-top:10px;--safe-bottom:12px;--safe-left:32px;--safe-right:32px}'});
- await checkGameplayLayout(page,{landscape:true,insets:true});
+ await checkGameplayLayout(page,{insets:{top:10,right:32,bottom:12,left:32}});
  await insetStyle.evaluate(node=>node.remove());
+ await pauseGameplay(page);
+ const pausedAudio=await page.evaluate(()=>audio.currentTime);
  await page.setViewportSize({width:390,height:844});
  assert.equal(await page.locator('#audio').getAttribute('controls'),null);
  assert.equal(await page.locator('#audio').isHidden(),true);
@@ -189,15 +215,15 @@ let browser;
  assert.equal(await page.evaluate(()=>state.strokes),delivered);
  await page.evaluate(()=>{window.rejectWake=true;});
  await page.getByRole('button',{name:'Start',exact:true}).click();
- await page.getByText('Screen wakefulness could not be enabled.').waitFor();
+ await page.getByText('Screen wakefulness could not be enabled.').waitFor({state:'attached'});
  assert.equal(await page.evaluate(()=>audio.paused),true);
  await page.getByRole('button',{name:'Edge / E',exact:true}).click();
  await page.waitForFunction(()=>!run.returnEdge);
  await page.waitForFunction(time=>audio.currentTime>time,pausedAudio);
- await page.locator('#stage').click();
+ await pauseGameplay(page);
  await page.evaluate(()=>{window.rejectWake=false;});
- await page.getByRole('button',{name:'Resume',exact:true}).click();
- await page.getByText('Screen wakefulness is active.').waitFor();
+ await resume();
+ await wakeActive.waitFor({state:'attached'});
  await page.getByText('Offline voice fixture',{exact:true}).waitFor();
  await page.waitForFunction(()=>window.voiceEvents.includes('start'));
  const playingSoundtrack=await page.evaluate(()=>({id:sessionId,position:audio.currentTime}));
@@ -205,9 +231,9 @@ let browser;
  assert.equal(await page.evaluate(()=>sessionId),playingSoundtrack.id);
  await page.waitForFunction(time=>audio.currentTime>time,playingSoundtrack.position);
  await page.setViewportSize({width:390,height:844});
- await page.locator('#stage').click();
+ await pauseGameplay(page);
  assert.deepEqual(await page.evaluate(()=>window.voiceEvents),['start','stop']);
- await page.getByRole('button',{name:'Resume',exact:true}).click();
+ await resume();
  await page.getByText('Offline caption without recording',{exact:true}).waitFor();
  assert.equal(await page.locator('#voice-status').innerText(),'Voice recording unavailable: Missing_Test');
  assert.deepEqual(await page.evaluate(()=>window.voiceEvents),['start','stop']);
@@ -218,5 +244,5 @@ let browser;
  const savedId=new URL(page.url()).searchParams.get('snapshot');await page.evaluate(async id=>{const snapshot=await store.savedSnapshot(library,id);await store.remove('files',snapshot.media[0].storage_key);},savedId);await page.reload();await page.waitForFunction(()=>document.querySelector('#status')?.textContent.includes('unavailable'));assert.equal(await page.locator('#start').isDisabled(),true);
  assert.deepEqual(errors,[]);await context.setOffline(false);
  const other=await browser.newContext({viewport:{width:390,height:844}}),otherPage=await other.newPage();await otherPage.goto(origin+'/fanservice/');await otherPage.getByRole('checkbox',{name:'Select sample1.png'}).waitFor();const keyName=await otherPage.evaluate(()=>key());await otherPage.evaluate(({keyName,final})=>localStorage.setItem(keyName,JSON.stringify(final)),{keyName,final});await otherPage.reload();await otherPage.getByRole('button',{name:'Unlocks',exact:true}).click();await otherPage.getByRole('button',{name:'Play enabled packs'}).click();await otherPage.waitForFunction(()=>document.querySelector('#status')?.textContent.includes('unavailable device-local'));assert.equal(await otherPage.locator('#start').isDisabled(),true);
- console.log('Mobile smoke passed: local privacy, controlled session/rewards/reload, explicit music snapshot, offline play with seeking disabled, checkpointed playback, natural completion, missing storage and cross-device unavailability. Physical iPhone/Android device behavior remains unverified.');
+ console.log('Mobile smoke passed: fullscreen HUD, rotation and safe areas, pause settings, touch item use and hold to finish, local privacy, rewards/reload, offline music snapshot, checkpointed playback, natural completion, missing storage and cross-device unavailability. Physical iPhone/Android device behavior remains unverified.');
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{if(browser)await browser.close();});
