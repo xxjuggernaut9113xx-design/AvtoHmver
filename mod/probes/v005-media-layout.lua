@@ -61,11 +61,27 @@ local function mediaSource(controller)
     return path:find('/extracted/fanservice-', 1, true) and 'fanservice-video' or 'original-video'
 end
 
+local function presentedTexture(controller)
+    local image = field(controller, 'BoundWidget')
+    local brush = field(image, 'Brush')
+    local resource = field(brush, 'ResourceObject')
+    if not valid(resource) then return 'unavailable' end
+    local address = call(resource, 'GetAddress')
+    if not address then return 'unavailable' end
+    local displayedStatic = address == call(field(controller, 'StaticImageTexture'), 'GetAddress')
+    local displayedPending = address == call(field(controller, 'PendingStaticTexture'), 'GetAddress')
+    if displayedStatic and displayedPending then return 'static-and-pending' end
+    if displayedStatic then return 'static' end
+    if displayedPending then return 'pending' end
+    return 'other'
+end
+
 local function describe(label, controller)
     if not valid(controller) then return label .. ': unavailable' end
     local scaleBox = field(controller, 'BoundScaleBox')
-    return ('%s: type=%s source=%s mode=%s fill=%s crop=%s backdropFill=%s stretch=%s scale=[%s] foreground=[%s] backdrop=[%s] blur=[%s]')
+    return ('%s: type=%s source=%s presentedTexture=%s mode=%s fill=%s crop=%s backdropFill=%s stretch=%s scale=[%s] foreground=[%s] backdrop=[%s] blur=[%s]')
         :format(label, text(name(call(controller, 'GetClass'))), mediaSource(controller),
+            presentedTexture(controller),
             text(call(controller, 'GetPlaybackMode')),
             text(field(controller, 'CurrentSlotFillMode')), text(field(controller, 'CropModePreference')),
             text(field(controller, 'bEnableSingleLayoutBackdropFill')), text(field(scaleBox, 'Stretch')),

@@ -812,3 +812,19 @@ unavailability, recovery and expiry without the original game. All
 118 native tests passed, and the separate shipped avformat harness
 passed live, saved and reconnected opens against Server `c9166c95`.
 The heartbeat timing in the failed installed run remains unconfirmed.
+
+The exact v0.05.1 controller exposes reflected `StaticImageTexture`,
+`PendingStaticTexture`, `BoundWidget` and `SlotWidgetsArray` fields.
+The reflected `LoadStaticImage` wrapper takes `FilePath`, returns a
+boolean at `0x1481ca90a`, and has no slot argument. The executable
+also calls the separate `LoadStaticImageToSlot` directly. That path
+decodes asynchronously and checks a slot revision before publication.
+An input path alone cannot identify the image currently presented by
+the widget.
+
+The read-only layout probe now compares the bound image brush's
+resource with the controller's static and pending textures. Its Lua
+fixture verified that it distinguishes a presented static texture
+from a pending one, emits no local filename, and samples only inside
+the existing game and age guards. Live evidence for the reflected
+brush resource and its source-path association is still required.
