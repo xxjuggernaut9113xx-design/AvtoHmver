@@ -72,3 +72,25 @@ the 17 classes lacks a correct top-1 window or if no neutral window
 was decoded. Neutral confidence remains separately reported for review.
 Seven evaluator tests passed, including an incomplete manifest and
 an inference result with a missing class or no neutral windows.
+
+## Same-worker CPU and CUDA neutral replay
+
+On December 2, the retained official checkpoint and 14-second neutral
+clip ran through the same repository worker on both backends. Worker
+SHA-256 was
+`ee83b9c4e0251aea4274d212a5d457588970c156a38804d9c784bd2124720ad4`.
+The clip SHA-256 was
+`46ee902130469b47a84b42775cfc7042b6737275e50728c2d4c4d430a19838c9`.
+CPU inference took 59.50 seconds after a 76.78-second model load.
+CUDA inference took 45.58 seconds after a 5.55-second model load
+on the GTX 1650 SUPER, with 680,818,688 bytes peak allocated.
+Both used PyTorch 1.13.1+cu117.
+
+Each backend emitted two seven-second windows and the same top-class
+false positive on the neutral clip, with scores of 0.7799 and 0.6101.
+Only the first window crossed 0.70. This pair falls short of the
+application's two-window rule for a Fast suggestion or position tag.
+The two focused Rust tests for Fast qualification passed. The
+CPU and CUDA records under `E:/avtohmver-build/phar-ticket13-neutral-dec02`
+report execution success and `accuracy_evaluated: false`. The
+manually labeled clips are still needed to establish class coverage.
