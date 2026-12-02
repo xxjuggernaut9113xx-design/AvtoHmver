@@ -236,6 +236,7 @@ test('pins an offline snapshot for one open and retries live on the next open', 
 test('a disconnected live open stops probing and only a fresh open can change its source', {timeout: 3000}, async t => {
   let reachable = true;
   let attempts = 0;
+  let authorizationChecks = 0;
   const origin = await upstream(t, (req, res) => {
     res.writeHead(200, {[VIDEO_LIBRARY_HEADER]: libraryId}).end('live');
   });
@@ -245,11 +246,17 @@ test('a disconnected live open stops probing and only a fresh open can change it
     throw Object.assign(new Error('Server exited'), {code: 'ECONNREFUSED'});
   };
   const snapshot = await snapshotFixture(t);
-  const {url} = await setup(t, {fetch: fetchUpstream}, origin, async () => {}, snapshot);
+  const {url} = await setup(t, {fetch: fetchUpstream}, origin, async () => { authorizationChecks++; }, snapshot);
   assert.equal(await (await fetch(url + '/open/1')).text(), 'live');
   reachable = false;
   assert.equal((await fetch(url + '/open/1')).status, 502);
-  assert.equal((await fetch(url + '/open/1')).status, 410);
+  const checksAfterFailure = authorizationChecks;
+  for (let i = 0; i < 12; i++) {
+    const repeated = await fetch(url + '/open/1');
+    assert.equal(repeated.status, 410);
+    assert.equal(await repeated.text(), '');
+  }
+  assert.equal(authorizationChecks, checksAfterFailure, 'retired opens must not recheck live game state');
   assert.equal(attempts, 2);
   assert.equal((await fetch(url)).status, 502);
   assert.equal(await (await fetch(url + '/open/2')).text(), 'offline-video');

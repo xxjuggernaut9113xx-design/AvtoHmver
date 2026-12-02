@@ -201,10 +201,18 @@ export class NativeVideoRelay {
     if (range !== undefined && (request.headersDistinct.range.length !== 1 || !validRange(range))) {
       return fail(response, 400);
     }
-    if (lease.operations.size >= maxLeaseRequests) return fail(response, 503);
-
     const openSequence = route[3] === undefined ? undefined : Number(route[3]);
     if (openSequence !== undefined && !Number.isSafeInteger(openSequence)) return fail(response, 404);
+    if (openSequence !== undefined) {
+      const known = lease.openSelections.get(openSequence);
+      if (known && known.id !== id) return fail(response, 404);
+      // A failed or expired decoder open cannot serve bytes. Reject repeats
+      // without allocating another operation or rereading the game heartbeat.
+      if (known?.source === 'failed' || (!known && openSequence <= lease.openHighWater - maxOpenSelections)) {
+        return fail(response, 410);
+      }
+    }
+    if (lease.operations.size >= maxLeaseRequests) return fail(response, 503);
 
     const controller = new AbortController();
     const {signal} = controller;

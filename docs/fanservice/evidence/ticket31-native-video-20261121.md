@@ -892,3 +892,21 @@ checks which one shares the backdrop texture when the mode has no
 valid `BoundWidget`. The Lua fixture covers this case with two
 distinct textures. Runtime layout still needs a source association
 at publication that covers both cached and newly decoded stills.
+
+### Reject repeated requests on a failed decoder open
+
+The December 2 trace showed 92 requests on the same failed open
+before the decoder made a fresh open. Failed and expired opens now
+return empty HTTP 410 before allocating relay work or rereading the
+game heartbeat. Fresh opens still check current session and library
+authorization. A loopback test verified that 12 repeats received
+empty responses with no additional authorization checks, then a
+fresh open used the saved snapshot and a later open returned live.
+
+All 118 native tests passed. In a separate fixture outside the game,
+the shipped avformat DLL opened, read, and sought in live media,
+the saved generation during Server shutdown, and live media after
+reconnect to `c9166c95`. Ending the synthetic session revoked the
+lease. Both listeners closed after the check. This change reduces
+work per failed request. The installed game's retry count has not
+been measured with this change.
