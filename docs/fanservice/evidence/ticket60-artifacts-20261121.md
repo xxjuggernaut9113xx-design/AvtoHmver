@@ -896,6 +896,14 @@ installed and registered the replacement payload, and preserved the
 unrelated sentinel. The fixture did not run an actual Server or replace a
 published older version.
 
+On Windows, the same upgrade helper ran against a real scheduled task
+with a unique fixture name and a harmless executable. The task started
+the executable and Windows denied writable access while its image was
+loaded. The helper stopped the task, cleared the process and image lock,
+and left the task registration and executable bytes intact. The fixture
+task was then unregistered and its process confirmed gone. This checks
+the real Windows stop and lock behavior with a fixture executable.
+
 ### Package byte comparison for the reinstall change
 
 Built both Server installers with `packaging/windows/build-server-installers.ps1`
@@ -959,6 +967,12 @@ debug-directory timestamps, or CodeView GUID. All other bytes matched.
   `837ae58f1b6e3d004f62df7cec6d72f04195aa8cc66494721cd394d297c97a1f`
 - Viewer from `46977826175` SHA-256
   `557572519402c1df0a7d7a687d39ac9c70be3fa3b718108cbbdadc84a12db462`
+
+The [Host and Viewer installer smoke step in run 46977826175](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/46977826175/job/143825682889)
+passed current-user install, reapplication of the same package and
+removal for each edition. The script checked executable, license and
+runtime presence after installation, executable removal and retention of
+the user-data sentinel. It left application playback to separate tests.
 
 ### Tailnet preflight with the GitHub Server build
 
