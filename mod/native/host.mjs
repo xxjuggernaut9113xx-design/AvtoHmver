@@ -94,7 +94,11 @@ async function atomicFile(directoryPath,name,contents,{replace=false}={}){
 }
 function origin(value){const url=new URL(value);if(url.origin!==value||url.username||url.password||url.search||url.hash||!['https:','http:'].includes(url.protocol)||url.protocol==='http:'&&!['localhost','127.0.0.1','[::1]'].includes(url.hostname))throw Error('Configure an HTTPS Server origin or local HTTP origin.');return url.origin;}
 function heartbeat(value,now,buildId){
- if(!object(value)||value.protocol!==1||value.build_id!==buildId||typeof value.slot!=='string'||!value.slot.length||value.slot.length>512||/[\x00-\x1f]/.test(value.slot)||!integer(value.user_index)||!integer(value.generation)||!token(value.epoch)||!/^\d{1,30}$/.test(value.save_address)||!/^\d{1,30}$/.test(value.store_address)||!integer(value.updated_at)||Math.abs(now-value.updated_at)>3)throw Object.assign(Error('Native profile heartbeat is stale or invalid.'), {code:'FANSERVICE_IPC_HEARTBEAT'});
+ if(!object(value)||value.protocol!==1||value.build_id!==buildId||typeof value.slot!=='string'||!value.slot.length||value.slot.length>512||/[\x00-\x1f]/.test(value.slot)||!integer(value.user_index)||!integer(value.generation)||!token(value.epoch)||!/^\d{1,30}$/.test(value.save_address)||!/^\d{1,30}$/.test(value.store_address)||!integer(value.updated_at))throw Object.assign(Error('Native profile heartbeat is stale or invalid.'), {code:'FANSERVICE_IPC_HEARTBEAT'});
+ const age=now-value.updated_at;
+ if(Math.abs(age)>3)throw Object.assign(Error('Native profile heartbeat is stale or invalid.'), {
+  code:age>3&&age<=5?'FANSERVICE_IPC_HEARTBEAT_LATE':'FANSERVICE_IPC_HEARTBEAT',
+ });
  return value;
 }
 function identity(state){return JSON.stringify([state.build_id,state.slot,state.user_index,state.save_address,state.store_address,state.generation,state.epoch]);}
@@ -160,6 +164,7 @@ export class NativeCompanionHost {
   if(lease) {
    let contextFailure;
    const current=await this.videoContext().catch(error=>{
+    if(error.code==='FANSERVICE_IPC_HEARTBEAT_LATE')return undefined;
     if(heartbeatReplacement(error)&&this.now()-lease.lastSeen<=3)return undefined;
     contextFailure=videoContextFailure(error);
     return null;
@@ -389,7 +394,11 @@ export class NativeCompanionHost {
     }
     let current;
     try { current = await this.videoContext(); }
-    catch (error) { traceVideoAuthorization('range-' + videoContextFailure(error)); throw error; }
+    catch (error) {
+     if (error.code === 'FANSERVICE_IPC_HEARTBEAT_LATE') return null;
+     traceVideoAuthorization('range-' + videoContextFailure(error));
+     throw error;
+    }
     if (current.state.video_session !== plan.session_id || videoProfile(current.state) !== owner || current.origin !== plan.origin) {
      traceVideoAuthorization('range-session-profile-or-origin-changed');
      return false;

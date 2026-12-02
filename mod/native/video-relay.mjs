@@ -170,7 +170,13 @@ export class NativeVideoRelay {
     if (lease.revoked) return Promise.resolve(false);
     lease.pendingGuard ??= (async () => {
       try {
-        if (await lease.assertCurrent() === false) lease.revoke('request-authorization-rejected');
+        const current = await lease.assertCurrent();
+        if (current === null) {
+          // Keep the lease briefly, but require a fresh heartbeat for media.
+          for (const operation of lease.operations) operation.abort(503);
+          return false;
+        }
+        if (current === false) lease.revoke('request-authorization-rejected');
       } catch {
         lease.revoke('request-authorization-error');
       }

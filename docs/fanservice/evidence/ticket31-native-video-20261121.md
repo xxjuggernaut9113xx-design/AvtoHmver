@@ -801,3 +801,14 @@ The game, companion, and Server exited. The saved generation remained
 with zero pins. Screens and the HTTP trace are retained locally under
 `.test-tmp/ticket33-clean-profile-replay` and
 `.test-tmp/ticket33-installed-outage-89b0a1b7fd9b4c29bb379b49de44aeb6.jsonl`.
+
+The helper now distinguishes a well-formed heartbeat that arrives up
+to two seconds past the existing three-second freshness limit. Media
+requests receive HTTP 503 without live or saved bytes during that
+interval. A fresh heartbeat still has to match the active session,
+profile, origin and pack authorization before the relay accepts a new
+open. A longer gap revokes the lease. A regression exercised temporary
+unavailability, recovery and expiry without the original game. All
+118 native tests passed, and the separate shipped avformat harness
+passed live, saved and reconnected opens against Server `c9166c95`.
+The heartbeat timing in the failed installed run remains unconfirmed.

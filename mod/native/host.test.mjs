@@ -339,6 +339,40 @@ test('a heartbeat replaced during an open is checked again without losing its le
  assert.equal((await fetch(urls[0] + '/open/2')).status, 410);
 });
 
+test('late native heartbeat blocks video bytes and can recover before lease expiry', async t => {
+ let reads = 0;
+ const f = await videoFixture(t, async (url, {method}) => {
+  if (String(url).includes('/resolve')) return json({library_id: pack.library_id, media: resolvedVideos});
+  if (method === 'GET') reads++;
+  return new Response(method === 'HEAD' ? null : 'live', {headers: {[VIDEO_LIBRARY_HEADER]: pack.library_id}});
+ });
+ t.after(() => f.host.closeVideoRelay());
+ const {plan, urls} = await issueVideoCommand(f);
+ f.state.video_session = plan.session_id;
+ await f.pulse();
+ assert.equal(await (await fetch(urls[0] + '/open/1')).text(), 'live');
+
+ f.state.updated_at = 996;
+ await f.pulse();
+ await f.host.reapVideo();
+ const late = await fetch(urls[0] + '/open/2');
+ assert.equal(late.status, 503);
+ assert.equal(await late.text(), '');
+ assert.equal(reads, 1);
+ await assert.rejects(f.call('companionread'), /stale or invalid/);
+
+ f.state.updated_at = 1000;
+ await f.pulse();
+ assert.equal(await (await fetch(urls[0] + '/open/3')).text(), 'live');
+ assert.equal(reads, 2);
+
+ f.state.updated_at = 994;
+ await f.pulse();
+ assert.equal((await fetch(urls[0] + '/open/4')).status, 410);
+ assert.equal((await fetch(urls[0] + '/open/5')).status, 404);
+ assert.equal(reads, 2);
+});
+
 test('a heartbeat unlinked after opening is retried, while a hardlinked heartbeat revokes the lease', async t => {
  const f = await videoFixture(t, async (url, {method}) => {
   if (String(url).includes('/resolve')) return json({library_id: pack.library_id, media: resolvedVideos});
