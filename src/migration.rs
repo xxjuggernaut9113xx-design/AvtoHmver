@@ -8,7 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
-use rusqlite::{Connection, DatabaseName};
+use rusqlite::{backup::NO_PROGRESS, Connection, MAIN_DB};
 use serde::Serialize;
 use walkdir::WalkDir;
 
@@ -70,7 +70,7 @@ pub fn import_host_library(source: &Path, destination: &Path) -> Result<HostImpo
     // An online backup produces a transactionally consistent main database,
     // including any clean-shutdown data that may still live in its WAL file.
     let source_db = Connection::open(source.join("data.db"))?;
-    source_db.backup(DatabaseName::Main, destination.join("data.db"), None)?;
+    source_db.backup(MAIN_DB, destination.join("data.db"), NO_PROGRESS)?;
     record_file(&destination.join("data.db"), &mut report)?;
 
     for file in ["settings.json", "instance.json"] {

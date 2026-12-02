@@ -14,7 +14,7 @@ use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
 use chrono::Utc;
-use rusqlite::{Connection, DatabaseName};
+use rusqlite::{backup::NO_PROGRESS, Connection, MAIN_DB};
 use serde::{Deserialize, Serialize};
 use tokio::sync::{Mutex, RwLock};
 use zip::{write::FileOptions, ZipArchive, ZipWriter};
@@ -608,7 +608,7 @@ fn create_backup(state: &AppState) -> Result<String> {
         let source = state.pool.get()?;
         // The SQLite online-backup API obtains a consistent snapshot even in
         // WAL mode; it does not copy a loose db/-wal pair.
-        source.backup(DatabaseName::Main, &snapshot, None)?;
+        source.backup(MAIN_DB, &snapshot, NO_PROGRESS)?;
     }
     let settings = db::settings_path(&state.data_dir);
     let config = crate::config::config_path_for(state.install_scope);
