@@ -950,6 +950,16 @@ the standalone executables and all four installers.
 - Viewer current-user `1a63dc81ceeb34a3371c30b7913f7a0df457dc73bea72478fbfb020566f4e20a`
 - Viewer all-users `db452759eacab27a516f23e145a9524f766dc748222692836be8d3a840c6f841`
 
+Run `46977826175` rebuilt Host and Viewer at `d89ddbb9`. The downloaded
+executables differed from run `46924649419` by 24 bytes for Host and 22
+bytes for Viewer. Every differing byte belonged to the PE/COFF timestamp,
+debug-directory timestamps, or CodeView GUID. All other bytes matched.
+
+- Host from `46977826175` SHA-256
+  `837ae58f1b6e3d004f62df7cec6d72f04195aa8cc66494721cd394d297c97a1f`
+- Viewer from `46977826175` SHA-256
+  `557572519402c1df0a7d7a687d39ac9c70be3fa3b718108cbbdadc84a12db462`
+
 ### Tailnet preflight with the GitHub Server build
 
 The standalone `d89ddbb9` Server from run `46977826175` served the tested
