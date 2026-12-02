@@ -32,7 +32,9 @@ test('Windows Server installer has explicit user and machine scope plus opt-in P
   assert.match(nsis, /Set up P-HAR after installation/);
   assert.match(nsis, /-Scope "\$\{SERVER_SCOPE\}"/);
   assert.match(register, /New-ScheduledTaskAction/);
-  assert.match(register, /sc\.exe create AvtoHmverServer/);
+  assert.match(register, /New-Service -Name 'AvtoHmverServer' -BinaryPathName \$binPath/);
+  assert.match(register, /"\{0\}" --background --windows-service --install-scope all-users/);
+  assert.match(register, /WaitForStatus\(\[System\.ServiceProcess\.ServiceControllerStatus\]::Running/);
   assert.match(register, /phar-intent --enabled true/);
   assert.ok(register.indexOf('phar-intent --enabled true') < register.indexOf('& $startServer'));
   assert.match(build, /Get-Command -Name \$name -CommandType Application/);

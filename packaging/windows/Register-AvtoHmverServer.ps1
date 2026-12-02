@@ -71,9 +71,8 @@ if ($Scope -eq 'AllUsers') {
         throw 'The AvtoHmver Server Windows service already exists. Uninstall or stop it before registering another server.'
     }
     $binPath = '"{0}" --background --windows-service --install-scope all-users' -f $resolvedServer
-    & sc.exe create AvtoHmverServer binPath= $binPath start= auto DisplayName= 'AvtoHmver Server'
-    if ($LASTEXITCODE -ne 0) { throw 'Could not create the AvtoHmver Server Windows service.' }
-    & sc.exe description AvtoHmverServer 'AvtoHmver Server local and Tailnet media backend'
+    New-Service -Name 'AvtoHmverServer' -BinaryPathName $binPath -StartupType Automatic `
+        -DisplayName 'AvtoHmver Server' -Description 'AvtoHmver Server local and Tailnet media backend' | Out-Null
     $scopeArgument = 'all-users'
     $startServer = {
         Start-Service -Name 'AvtoHmverServer' -ErrorAction Stop
