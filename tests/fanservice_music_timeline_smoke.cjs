@@ -63,7 +63,9 @@ const manifest={protocol:1,library_id:'music-fixture',track_id:1,recording_id:'s
   await page.locator('#stage').click();const pausedLead=await page.evaluate(()=>musicLeadIn);await page.waitForTimeout(300);assert.equal(await page.evaluate(()=>musicLeadIn),pausedLead);
   await page.evaluate(()=>checkpoint(true));await page.reload();await page.getByText('Unfinished session ready. Tap Start to resume.',{exact:true}).waitFor();assert.ok(await page.evaluate(()=>musicLeadIn)>1);
   await page.evaluate(()=>{const output=document.querySelector('#status');window.windowNotices=[];new MutationObserver(records=>{for(const record of records)for(const node of record.addedNodes)if(/^Cum (Now!|Window Closed)/.test(node.textContent))window.windowNotices.push(node.textContent);}).observe(output,{childList:true});});
-  await page.locator('#start').click();assert.equal(await page.evaluate(()=>audio.paused),true);
+  await page.locator('#start').click();
+  await page.waitForFunction(()=>document.querySelector('#start').disabled);
+  assert.equal(await page.evaluate(()=>audio.paused),true);
   await page.getByRole('button',{name:'Edge / E',exact:true}).click();await page.waitForFunction(()=>!run.returnEdge);
   const returned=await page.evaluate(()=>({strokes:state.strokes,seconds:state.seconds}));
   await page.waitForFunction(strokes=>state.strokes>strokes,returned.strokes);

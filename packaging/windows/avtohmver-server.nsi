@@ -98,10 +98,27 @@ Section "Uninstall"
     SetErrorLevel $0
     Abort
   ${EndIf}
+
+  ; Task Scheduler can finish stopping the process after the unregister
+  ; call returns. Keep the uninstaller available if deletion still fails.
+  StrCpy $1 40
+  ${Do}
+    Delete "$INSTDIR\avtohmver-server.exe"
+    ${IfNot} ${FileExists} "$INSTDIR\avtohmver-server.exe"
+      ${ExitDo}
+    ${EndIf}
+    IntOp $1 $1 - 1
+    ${If} $1 == 0
+      MessageBox MB_ICONSTOP "The AvtoHmver Server executable is still in use or cannot be removed. Close the Server and retry uninstalling." /SD IDOK
+      SetErrorLevel 1
+      Abort
+    ${EndIf}
+    Sleep 250
+  ${Loop}
+
   Delete "$INSTDIR\Uninstall AvtoHmver Server.exe"
   Delete "$INSTDIR\Register-AvtoHmverServer.ps1"
   Delete "$INSTDIR\Unregister-AvtoHmverServer.ps1"
-  Delete "$INSTDIR\avtohmver-server.exe"
   Delete "$INSTDIR\LICENSE"
   RMDir /r "$INSTDIR\static"
   RMDir "$INSTDIR"
