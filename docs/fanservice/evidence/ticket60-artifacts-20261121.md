@@ -844,3 +844,23 @@ The clean archive also passed `cargo check --workspace --all-targets
 --locked --offline` and `cargo clippy --workspace --all-targets
 --all-features --locked --offline -- -D warnings`, both with exit
 code 0.
+
+## Server uninstall with a locked executable
+
+GitHub Actions run [46924649419](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/46924649419)
+built the standalone Windows editions and reached the stock current-user
+Server smoke. The Server registered, started, served the loopback system
+endpoint, and started again after reapplying the same installer. Uninstall
+removed the registration, but the executable remained.
+
+Commit `d89ddbb9` makes the uninstaller retry deleting the executable before
+removing itself and the other files it needs on a retry. Both stock Server
+installer variants compiled locally. An isolated NSIS test compiled the
+production uninstall section with inert registration scripts and a neutral
+file in place of the executable. A handle that denied deletion past the
+retry bound caused the directly invoked uninstaller to exit with code 1 and
+preserve the executable and uninstaller. On a second attempt through the
+normal NSIS entry point, the uninstaller waited until the fixture released
+the lock, then removed both files and preserved an unrelated sentinel.
+The stock scheduled-task path still needs a passing run on the disposable
+runner. [Rerun 46977826175](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/46977826175)
