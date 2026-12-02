@@ -864,3 +864,20 @@ normal NSIS entry point, the uninstaller waited until the fixture released
 the lock, then removed both files and preserved an unrelated sentinel.
 The stock scheduled-task path still needs a passing run on the disposable
 runner. [Rerun 46977826175](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/46977826175)
+
+### Reinstall while the Server is running
+
+Commit `43e40f1a` stops the registration that targets the existing Server
+executable and waits for writable access before extracting a replacement.
+The stock current-user smoke now requires a new Server process after
+reapplying the same package while the original process is running.
+
+Both stock NSIS variants compiled locally. Under Windows PowerShell 5.1,
+the upgrade helper refused to stop a simulated registration for another
+executable and stopped a matching registration in each scope. An isolated
+current-user NSIS test used the production upgrade logic with simulated OS
+registration and distinct 0.3.3 and 0.3.4 fixture payloads. It refused a
+mismatched registration, then waited for the old file's lock to clear,
+installed and registered the replacement payload, and preserved the
+unrelated sentinel. The fixture did not run an actual Server or replace a
+published older version.
