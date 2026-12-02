@@ -837,3 +837,39 @@ widget's render scale alongside its geometry. The Lua fixture verifies
 that a pending texture promoted into the static field keeps the same
 sequence number. The probe emits neither addresses nor media paths.
 This diagnostic does not establish ownership for production stills.
+
+### Installed reconnect and still replay on December 2
+
+The pinned v0.05.1 game ran the installed `a683c83c` relay and the
+`709dc2d` read-only layout probe with the rebuilt `c9166c95` Server.
+The standalone executable directory initially lacked the packaged Web
+assets. A temporary junction to the verified current-user installer
+assets restored HTTP 200 to the in-game panel without restarting the
+game. It was removed after the run.
+
+The Server stopped at 07:23:46.022 UTC. The original HUD showed
+“Playing saved snapshot” over moving neutral video at 19 of 100
+strokes, with the original background visible around the clip. The
+same library returned at 07:24:24.693. New live opens for frozen IDs
+112 and 111 returned HTTP 206 at 07:24:25.174 and 07:24:25.193. The
+HUD logged the reconnect label at 07:24:26.402. A screen observation
+at 42 of 100 strokes showed the notice gone and live video moving.
+Fresh live opens still succeeded at 07:24:45.978. The trace recorded
+14 live and eight saved HTTP 206 responses, all for the two frozen
+IDs. It also recorded one HTTP 502 followed by 92 HTTP 410 responses
+for the interrupted open before the first successful offline reopen.
+The companion logged `heartbeat-session-ended` after returning to the
+main menu. The trace and the probe excerpts are retained under
+`.test-tmp`.
+
+For a second round in the same process, original Unlocks disabled the
+video pack and enabled the one-image pack. The Server stopped again
+at 07:25:16.990. At 07:25:39.719 the game requested the local PNG for
+slot 0 and discarded its superseded revision. The still rendered,
+and a blurred copy covered the original background. The probe
+observed playback mode 3, 240 × 480 desired size, crop preference 0,
+1.0 scale, and a visible, enabled blurred backdrop. `BoundWidget`
+yielded no valid foreground image on that still route, so checking
+its brush cannot establish which still is shown. The game, companion,
+and Server exited. The saved snapshot remained with zero active pins.
+Original-pack fallback still requires a playable original pack.
