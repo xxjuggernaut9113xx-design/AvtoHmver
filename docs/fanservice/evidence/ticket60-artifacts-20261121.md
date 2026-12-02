@@ -899,3 +899,11 @@ Windows reported `NotSigned` for all three executables.
   `09d3000662a3ba7d915768d6d7172048c341757e7e73c35e5a2e88dca0099704`
 - Locally assembled all-users installer SHA-256
   `e950ace5f73ef4565c0414e426e2b4120b04a070554f82b6e4c87e9671992b14`
+
+Run `46977826175` built the standalone Windows Server again at `d89ddbb9`.
+Its SHA-256 was
+`c46d1ef7f251ef41c658e6a858c941cb1afe59df17efda93827a4d5ae09260db`.
+The two GitHub binaries were both 20,072,960 bytes. All 24 differing bytes
+were in the PE/COFF timestamp, debug-directory timestamps, and CodeView
+GUID. The executable code and all bytes outside those fields matched. Use
+the exact hash from each run to identify the binary embedded in its installers.
