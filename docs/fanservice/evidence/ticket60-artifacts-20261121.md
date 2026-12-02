@@ -974,6 +974,28 @@ removal for each edition. The script checked executable, license and
 runtime presence after installation, executable removal and retention of
 the user-data sentinel. It left application playback to separate tests.
 
+### Windows CI artifact verification
+
+Run [46977826175](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/46977826175)
+completed successfully at `d89ddbb9`. The six Windows installers and the
+Fanservice Server setup and ZIP were downloaded from that run. `7z t`
+passed for the NSIS installers and the ZIP passed CRC verification. Each
+packaged executable matched the separately uploaded binary for its edition
+from the same run. The stock Server installers and both Fanservice Server
+packages contained all 139 matching Web files. Six Host and Fanservice
+Server runtime files and both Viewer DLLs matched the verified runtime
+inputs. The Fanservice SHA-256 manifest matched both files it lists.
+Authenticode reported `NotSigned` for all seven installers.
+
+- Server current-user `5f3e4df3491d8ece9d9b914832f874ca09b08e1f4c0d7648f51c5e3c3330ee13`
+- Server all-users `670e3fcb2d5eea7057c2ba26f8ee9d3f169f26de920c10ae2cc6b16954fd4175`
+- Host current-user `dd459c0d8081202ce96ef7a0e5078d3f012ad76fc559090de97ba2075d275120`
+- Host all-users `565b306da9873b9cfad58041e1918c3665253c172d8d3168204d318c9a49138d`
+- Viewer current-user `29f6ce1a183cd15ba68975a6e771cf437bc15fccb21ba8383d56f0559c591655`
+- Viewer all-users `ca71361673e8538ecd83b5dde6c0697784d556786c7c0c6fbf0091416480477a`
+- Fanservice Server ZIP `3e6171840f7eb55a043a59a1e3b4ed930e4050d402eab9f15e354d35dfacd177`
+- Fanservice Server setup `6e3cae1035c603b8c1d55cd98e84f041d5c7209b9a6ac56d94254ff65afc7d5d`
+
 ### Tailnet preflight with the GitHub Server build
 
 The standalone `d89ddbb9` Server from run `46977826175` served the tested
