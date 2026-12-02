@@ -762,3 +762,8 @@ The same clean archive passed `cargo test --workspace --locked --offline`
 on Windows with exit code 0. The Server library passed 355 tests with
 10 opt-in cases ignored, the desktop library passed 85 with five
 ignored, and Viewer passed all three. No tests failed.
+
+The clean archive also passed `cargo check --workspace --all-targets
+--locked --offline` and `cargo clippy --workspace --all-targets
+--all-features --locked --offline -- -D warnings`, both with exit
+code 0.
