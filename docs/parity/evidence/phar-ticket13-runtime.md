@@ -103,3 +103,12 @@ measured neutral scores and verifies that neither result is emitted.
 It also checks that two different high-confidence classes cannot
 combine into a Fast suggestion. The locked library run passed 355
 tests with 10 opt-in tests skipped.
+
+A rescan now calculates the effective rating from the new P-HAR
+decision. When the new windows no longer qualify, the saved Fast
+suggestion and its classification label are cleared. The rating
+returns to the existing NudeNet result or to unrated, while a
+human review retains precedence. The database regression verifies
+all three outcomes using the normal persistence path. The locked
+library suite passed 355 tests with 10 opt-in tests skipped. Strict
+Clippy passed for the library and tests.

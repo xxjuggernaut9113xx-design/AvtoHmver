@@ -811,8 +811,32 @@ fn persist_action(
     let fast = phar_fast_suggestion(&result.windows);
     let evidence = json!(result.windows.iter().take(48).map(|window| json!({"start_secs":window.start_secs,"end_secs":window.end_secs,"label":window.label,"score":(f64::from(window.score)*1000.0).round()/1000.0})).collect::<Vec<_>>());
     let updated = conn.execute(
-        "UPDATE media SET action_model=?1,action_model_version=?2,action_score=?3,action_evidence=?4,action_rating=?5,classification_label=CASE WHEN ?5=4 THEN 'fast' ELSE classification_label END,rating=CASE WHEN human_rating IS NULL AND ?5=4 THEN 4 ELSE COALESCE(human_rating,NULLIF(action_rating,0),NULLIF(auto_rating,0),0) END,rating_source=CASE WHEN human_rating IS NOT NULL THEN 'human' WHEN ?5=4 THEN 'auto_action' WHEN auto_rating>0 THEN 'auto' ELSE 'none' END,rating_reviewed=CASE WHEN human_rating IS NULL THEN 0 ELSE 1 END,nsfw_state='done',classification_updated_at=datetime('now') WHERE id=?6 AND downloaded=1 AND missing=0",
-        rusqlite::params![result.model,result.version,fast,evidence.to_string(),if fast.is_some(){4}else{0},id],
+        "UPDATE media SET
+            action_model=?1, action_model_version=?2, action_score=?3,
+            action_evidence=?4, action_rating=?5,
+            classification_label=CASE
+                WHEN ?5=4 THEN 'fast'
+                WHEN classification_label='fast' THEN
+                    CASE auto_rating
+                        WHEN 1 THEN 'sfw' WHEN 2 THEN 'slow' WHEN 3 THEN 'medium'
+                        ELSE 'unclassified'
+                    END
+                ELSE classification_label
+            END,
+            rating=COALESCE(human_rating,NULLIF(?5,0),NULLIF(auto_rating,0),0),
+            rating_source=CASE WHEN human_rating IS NOT NULL THEN 'human'
+                WHEN ?5=4 THEN 'auto_action' WHEN auto_rating>0 THEN 'auto' ELSE 'none' END,
+            rating_reviewed=CASE WHEN human_rating IS NULL THEN 0 ELSE 1 END,
+            nsfw_state='done', classification_updated_at=datetime('now')
+         WHERE id=?6 AND downloaded=1 AND missing=0",
+        rusqlite::params![
+            result.model,
+            result.version,
+            fast,
+            evidence.to_string(),
+            if fast.is_some() { 4 } else { 0 },
+            id
+        ],
     )?;
     if updated > 0 {
         for tag in phar_position_tags(&result.windows) {
@@ -1279,7 +1303,7 @@ mod tests {
         )
         .unwrap();
         conn.execute("INSERT INTO media(id,source_id,filepath,filename,type,added_at,downloaded) VALUES(1,1,'a','a','video','2026',1)", []).unwrap();
-        let result = ActionResult {
+        let mut result = ActionResult {
             model: "P-HAR".into(),
             version: "fixture".into(),
             windows: vec![
@@ -1298,14 +1322,41 @@ mod tests {
             ],
         };
         persist_action(&conn, 1, &result).unwrap();
-        let row: (i64, i64, String) = conn
-            .query_row(
-                "SELECT action_rating,auto_rating,classification_label FROM media WHERE id=1",
+        let ratings = || -> (i64, i64, i64, String, String) {
+            conn.query_row(
+                "SELECT rating,action_rating,auto_rating,classification_label,rating_source
+                 FROM media WHERE id=1",
                 [],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                    ))
+                },
             )
+            .unwrap()
+        };
+        assert_eq!(ratings(), (4, 4, 0, "fast".into(), "auto_action".into()));
+
+        result.windows[1].score = 0.69;
+        persist_action(&conn, 1, &result).unwrap();
+        assert_eq!(ratings(), (0, 0, 0, "unclassified".into(), "none".into()));
+
+        persist_score(&conn, 1, 0.9).unwrap();
+        result.windows[1].score = 0.8;
+        persist_action(&conn, 1, &result).unwrap();
+        assert_eq!(ratings(), (4, 4, 3, "fast".into(), "auto_action".into()));
+        result.windows[1].label = "handjob".into();
+        persist_action(&conn, 1, &result).unwrap();
+        assert_eq!(ratings(), (3, 0, 3, "medium".into(), "auto".into()));
+
+        conn.execute("UPDATE media SET human_rating=5 WHERE id=1", [])
             .unwrap();
-        assert_eq!(row, (4, 0, "fast".into()));
+        persist_action(&conn, 1, &result).unwrap();
+        assert_eq!(ratings(), (5, 0, 3, "medium".into(), "human".into()));
     }
     #[test]
     fn position_confirmation_and_rescans_preserve_human_overrides() {
