@@ -64,10 +64,12 @@ local function mediaSource(controller)
     return path:find('/extracted/fanservice-', 1, true) and 'fanservice-video' or 'original-video'
 end
 
-local function presentedTexture(label, controller)
-    local image = field(controller, 'BoundWidget')
-    local brush = field(image, 'Brush')
-    local resource = field(brush, 'ResourceObject')
+local function brushResource(image)
+    return field(field(image, 'Brush'), 'ResourceObject')
+end
+
+local function presentedTexture(label, controller, image)
+    local resource = brushResource(image)
     if not valid(resource) then previousResource[label] = nil; return 'unavailable' end
     local address = call(resource, 'GetAddress')
     if not address then return 'unavailable' end
@@ -85,17 +87,39 @@ local function presentedTexture(label, controller)
         text(call(resource, 'Blueprint_GetSizeX')), text(call(resource, 'Blueprint_GetSizeY')))
 end
 
+local function slotTextures(label, controller, backdrop)
+    local slots = field(controller, 'SlotWidgetsArray')
+    if not slots then return 'unavailable' end
+    local entries = {}
+    local backdropAddress = call(brushResource(backdrop), 'GetAddress')
+    local ok = pcall(function()
+        slots:ForEach(function(index, parameter)
+            if #entries >= 8 then return end
+            local image = parameter:get()
+            if not valid(image) then return end
+            local slotLabel = label .. ' slot ' .. tostring(index)
+            local sharesBackdrop = backdropAddress ~= nil and backdropAddress == call(brushResource(image), 'GetAddress')
+            entries[#entries + 1] = ('%s visibility=%s texture=%s sharesBackdrop=%s'):format(tostring(index),
+                text(call(image, 'GetVisibility')), presentedTexture(slotLabel, controller, image), tostring(sharesBackdrop))
+        end)
+    end)
+    if not ok or #entries == 0 then return 'unavailable' end
+    return table.concat(entries, '; ')
+end
+
 local function describe(label, controller)
     if not valid(controller) then return label .. ': unavailable' end
     local scaleBox = field(controller, 'BoundScaleBox')
-    return ('%s: type=%s source=%s presentedTexture=%s mode=%s fill=%s crop=%s backdropFill=%s stretch=%s scale=[%s] foreground=[%s] backdrop=[%s] blur=[%s]')
+    local foreground = field(controller, 'BoundWidget')
+    local backdrop = field(controller, 'BoundBackdropWidget')
+    return ('%s: type=%s source=%s presentedTexture=%s mode=%s fill=%s crop=%s backdropFill=%s stretch=%s scale=[%s] foreground=[%s] backdrop=[%s] blur=[%s] slots=[%s] backdropTexture=[%s]')
         :format(label, text(name(call(controller, 'GetClass'))), mediaSource(controller),
-            presentedTexture(label, controller),
+            presentedTexture(label, controller, foreground),
             text(call(controller, 'GetPlaybackMode')),
             text(field(controller, 'CurrentSlotFillMode')), text(field(controller, 'CropModePreference')),
             text(field(controller, 'bEnableSingleLayoutBackdropFill')), text(field(scaleBox, 'Stretch')),
-            widget(scaleBox), widget(field(controller, 'BoundWidget')),
-            widget(field(controller, 'BoundBackdropWidget')), widget(field(controller, 'BoundBackdropBlur')))
+            widget(scaleBox), widget(foreground), widget(backdrop), widget(field(controller, 'BoundBackdropBlur')),
+            slotTextures(label, controller, backdrop), presentedTexture(label .. ' backdrop', controller, backdrop))
 end
 
 LoopInGameThreadWithDelay(500, function()

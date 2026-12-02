@@ -86,10 +86,22 @@ test('native layout sampling waits for the age gate and distinguishes foreground
     sample()
     assert(#records == 6)
     assert(records[6]:find('source=other presentedTexture=static#2 1280x720', 1, true))
+    foreground.BoundWidget = nil
+    foreground.BoundBackdropWidget = object({Brush = {ResourceObject = pending}})
+    mediaWidget.GetVisibility = function() return 4 end
+    foreground.SlotWidgetsArray = {ForEach = function(_, visit)
+      visit(1, {get = function() return mediaWidget end})
+      visit(2, {get = function() return object({Brush = {ResourceObject = displayed}}) end})
+    end}
+    sample()
+    assert(#records == 7)
+    assert(records[7]:find('presentedTexture=unavailable', 1, true))
+    assert(records[7]:find('slots=[1 visibility=4 texture=static#1 1280x720 sharesBackdrop=true', 1, true))
+    assert(records[7]:find('2 visibility=? texture=other#1 320x480 sharesBackdrop=false', 1, true))
     now = 302
     foreground.bEnableSingleLayoutBackdropFill = false
     sample()
-    assert(#records == 6, 'probe ran past its sample window')
+    assert(#records == 7, 'probe ran past its sample window')
   `;
   const status = lauxlib.luaL_dostring(state, to_luastring(script));
   const message = status === lua.LUA_OK ? '' : to_jsstring(lua.lua_tostring(state, -1));

@@ -873,3 +873,22 @@ yielded no valid foreground image on that still route, so checking
 its brush cannot establish which still is shown. The game, companion,
 and Server exited. The saved snapshot remained with zero active pins.
 Original-pack fallback still requires a playable original pack.
+
+The engine log joined the absolute Fanservice PNG path to slot 0
+revision 2 and to the subsequent `Slot 0 image applied: 240x480`
+line after the stale revision 1 was dropped. Three later swaps
+published the same file with revisions 3–5.
+
+The pinned completion callback at `0x148248630` checks the slot and
+revision at `0x148248661`. It fetches the image widget from
+`SlotWidgetsArray` at `0x1482492a3` and submits the decoded texture
+at `0x1482492ba`. The callback subsequently copies its filename
+into a string at controller offset `0x240`, but the swap path also
+writes that controller string at `0x14828b378`, before calling the
+async loader at `0x14828b388`. Reading the string by itself would
+attribute a previous image to the new request while decoding or
+after failure. The read-only probe now samples the slot brushes and
+checks which one shares the backdrop texture when the mode has no
+valid `BoundWidget`. The Lua fixture covers this case with two
+distinct textures. Runtime layout still needs a source association
+at publication that covers both cached and newly decoded stills.
