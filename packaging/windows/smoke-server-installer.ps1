@@ -1,27 +1,41 @@
-# Exercises only the current-user Server installer on an ephemeral Windows
-# runner. The Server registers and starts a scheduled task during install, so
+# Exercises a Server installer on an ephemeral Windows runner. The Server
+# registers and starts a scheduled task or service during install, so
 # refuse to run if any existing AvtoHmver/Curator installation could be touched.
 [CmdletBinding()]
-param([Parameter(Mandatory = $true)][string]$InstallerDirectory)
+param(
+    [Parameter(Mandatory = $true)][string]$InstallerDirectory,
+    [ValidateSet('CurrentUser', 'AllUsers')][string]$Scope = 'CurrentUser'
+)
 
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
     throw 'The Server installer smoke may run only on an ephemeral GitHub-hosted Actions runner.'
 }
 $installerRoot = (Resolve-Path -LiteralPath $InstallerDirectory).Path
-$installerMatches = @(Get-ChildItem -LiteralPath $installerRoot -Filter 'avtohmver-server-*-windows-current-user-setup.exe' -File)
+$machine = $Scope -eq 'AllUsers'
+$variant = if ($machine) { 'all-users' } else { 'current-user' }
+if ($machine) {
+    $principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
+    if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        throw 'The all-users Server installer smoke requires an elevated runner.'
+    }
+}
+$installerMatches = @(Get-ChildItem -LiteralPath $installerRoot -Filter "avtohmver-server-*-windows-$variant-setup.exe" -File)
 if ($installerMatches.Count -ne 1) {
-    throw "Expected exactly one current-user AvtoHmver Server installer; found $($installerMatches.Count)."
+    throw "Expected exactly one $variant AvtoHmver Server installer; found $($installerMatches.Count)."
 }
 $installer = $installerMatches[0].FullName
 
 $taskName = 'AvtoHmver Server (Current User)'
 $legacyTaskName = 'Curator Server (Current User)'
-$localRoot = [System.IO.Path]::GetFullPath($env:LOCALAPPDATA)
-$serverData = [System.IO.Path]::GetFullPath((Join-Path $localRoot 'AvtoHmver'))
-$legacyData = [System.IO.Path]::GetFullPath((Join-Path $localRoot 'Curator'))
-$installPath = [System.IO.Path]::GetFullPath((Join-Path $localRoot 'AvtoHmver Server'))
-$legacyInstallPath = [System.IO.Path]::GetFullPath((Join-Path $localRoot 'Curator Server'))
+$dataParent = if ($machine) { $env:ProgramData } else { $env:LOCALAPPDATA }
+$installParent = if ($machine) { [Environment]::GetFolderPath('ProgramFilesX86') } else { $env:LOCALAPPDATA }
+$dataParent = [System.IO.Path]::GetFullPath($dataParent)
+$installParent = [System.IO.Path]::GetFullPath($installParent)
+$serverData = Join-Path $dataParent 'AvtoHmver'
+$legacyData = Join-Path $dataParent 'Curator'
+$installPath = Join-Path $installParent 'AvtoHmver Server'
+$legacyInstallPath = Join-Path $installParent 'Curator Server'
 $sentinel = Join-Path $serverData 'ci-server-preserve.txt'
 $installOwnerMarker = Join-Path $installPath '.ci-server-installer-smoke-owner'
 $fixtureToken = [guid]::NewGuid().ToString('N')
@@ -51,13 +65,27 @@ function Test-LocalPort([int]$Port) {
     }
 }
 
-function Assert-TaskTarget([string]$ExpectedExecutable) {
-    $task = Get-Task $taskName
-    if (-not $task) { throw 'The current-user Server scheduled task was not registered.' }
-    $actual = [System.IO.Path]::GetFullPath($task.Actions[0].Execute)
-    if (-not [string]::Equals($actual, $ExpectedExecutable, [StringComparison]::OrdinalIgnoreCase)) {
-        throw "The Server scheduled task targets an unexpected executable: $actual"
+function Get-Registration {
+    if ($machine) {
+        $service = Get-CimInstance Win32_Service -Filter "Name='AvtoHmverServer'"
+        if ($service) {
+            $target = [regex]::Match($service.PathName, '^"([^"]+)" --background --windows-service --install-scope all-users$')
+            return @{ Execute = $target.Groups[1].Value; State = $service.State }
+        }
+    } else {
+        $task = Get-Task $taskName
+        if ($task) { return @{ Execute = $task.Actions[0].Execute; State = $task.State } }
     }
+}
+
+function Get-CheckedRegistration([string]$ExpectedExecutable) {
+    $registration = Get-Registration
+    if (-not $registration) { throw 'The Server background registration was not created.' }
+    $actual = $registration.Execute
+    if (-not [string]::Equals($actual, $ExpectedExecutable, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "The Server registration targets an unexpected executable: $actual"
+    }
+    $registration
 }
 
 function Get-SmokeServerProcesses([string]$ExpectedExecutable) {
@@ -76,9 +104,8 @@ function Stop-SmokeServerProcesses([string]$ExpectedExecutable) {
 function Wait-ServerReady([string]$ExpectedExecutable) {
     $deadline = [DateTime]::UtcNow.AddSeconds(45)
     do {
-        Assert-TaskTarget $ExpectedExecutable
-        $task = Get-Task $taskName
-        if ($task.State -eq 'Running' -and (Test-LocalPort $port)) {
+        $registration = Get-CheckedRegistration $ExpectedExecutable
+        if ($registration.State -eq 'Running' -and (Test-LocalPort $port)) {
             try {
                 $response = Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 -Uri "http://127.0.0.1:$port/api/system/info"
                 $info = $response.Content | ConvertFrom-Json
@@ -89,7 +116,7 @@ function Wait-ServerReady([string]$ExpectedExecutable) {
         }
         Start-Sleep -Milliseconds 500
     } while ([DateTime]::UtcNow -lt $deadline)
-    throw 'The installed Server task did not expose its loopback system-info endpoint within 45 seconds.'
+    throw 'The installed Server did not expose its loopback system-info endpoint within 45 seconds.'
 }
 
 function Wait-ServerStopped([string]$ExpectedExecutable) {
@@ -174,7 +201,7 @@ try {
     $uninstaller = Join-Path $installPath 'Uninstall AvtoHmver Server.exe'
     Invoke-Installer $uninstaller
     Wait-ServerStopped $serverExecutable
-    if (Get-Task $taskName) { throw 'Server uninstall left its scheduled task registered.' }
+    if (Get-Registration) { throw 'Server uninstall left its background registration.' }
     if (Test-Path -LiteralPath $serverExecutable) { throw 'Server uninstall left its executable installed.' }
     Assert-DataSentinel
     if (-not (Test-Path -LiteralPath $installOwnerMarker -PathType Leaf) -or (Get-Content -LiteralPath $installOwnerMarker -Raw) -ne $fixtureToken) {
@@ -185,12 +212,12 @@ try {
     Remove-Item -LiteralPath $installOwnerMarker
     Remove-Item -LiteralPath $installPath
 } finally {
-    if ($registrationCreated -or (Get-Task $taskName)) {
+    if ($registrationCreated -or (Get-Registration)) {
         $installedUnregister = Join-Path $installPath 'Unregister-AvtoHmverServer.ps1'
         $cleanupRegistration = if (Test-Path -LiteralPath $installedUnregister -PathType Leaf) { $installedUnregister } else { $unregisterScript }
         if (Test-Path -LiteralPath $cleanupRegistration -PathType Leaf) {
             try {
-                & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -ExecutionPolicy Bypass -File $cleanupRegistration -Scope CurrentUser
+                & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -ExecutionPolicy Bypass -File $cleanupRegistration -Scope $Scope
             } catch {
                 Write-Warning "Could not clean the smoke-owned Server task: $($_.Exception.Message)"
             }
@@ -211,11 +238,11 @@ try {
     try { Wait-ServerStopped (Join-Path $installPath 'avtohmver-server.exe') } catch { Write-Warning $_.Exception.Message }
     if (Test-Path -LiteralPath $installPath) {
         $item = Get-Item -LiteralPath $installPath -Force
-        $isDirectChild = [string]::Equals([System.IO.Path]::GetDirectoryName([System.IO.Path]::GetFullPath($installPath)), $localRoot, [StringComparison]::OrdinalIgnoreCase)
+        $isDirectChild = [string]::Equals([System.IO.Path]::GetDirectoryName([System.IO.Path]::GetFullPath($installPath)), $installParent, [StringComparison]::OrdinalIgnoreCase)
         $smokeProcesses = Get-SmokeServerProcesses (Join-Path $installPath 'avtohmver-server.exe')
         $ownerMatches = Test-Path -LiteralPath $installOwnerMarker -PathType Leaf
         if ($ownerMatches) { $ownerMatches = (Get-Content -LiteralPath $installOwnerMarker -Raw) -eq $fixtureToken }
-        if ($isDirectChild -and $ownerMatches -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0 -and -not (Get-Task $taskName) -and -not (Test-LocalPort $port) -and $smokeProcesses.Count -eq 0) {
+        if ($isDirectChild -and $ownerMatches -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0 -and -not (Get-Registration) -and -not (Test-LocalPort $port) -and $smokeProcesses.Count -eq 0) {
             $leftoverFiles = @(Get-ChildItem -LiteralPath $installPath -Force | Where-Object { $_.FullName -ne $installOwnerMarker })
             if ($leftoverFiles.Count -eq 0) {
                 Remove-Item -LiteralPath $installOwnerMarker -Force
@@ -229,11 +256,11 @@ try {
     }
     if ($dataCreated -and (Test-Path -LiteralPath $serverData)) {
         $item = Get-Item -LiteralPath $serverData -Force
-        $isDirectChild = [string]::Equals([System.IO.Path]::GetDirectoryName([System.IO.Path]::GetFullPath($serverData)), $localRoot, [StringComparison]::OrdinalIgnoreCase)
+        $isDirectChild = [string]::Equals([System.IO.Path]::GetDirectoryName([System.IO.Path]::GetFullPath($serverData)), $dataParent, [StringComparison]::OrdinalIgnoreCase)
         $smokeProcesses = Get-SmokeServerProcesses (Join-Path $installPath 'avtohmver-server.exe')
         $ownerMatches = Test-Path -LiteralPath $sentinel -PathType Leaf
         if ($ownerMatches) { $ownerMatches = (Get-Content -LiteralPath $sentinel -Raw) -eq $fixtureToken }
-        if ($isDirectChild -and $ownerMatches -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0 -and -not (Get-Task $taskName) -and -not (Test-LocalPort $port) -and $smokeProcesses.Count -eq 0) {
+        if ($isDirectChild -and $ownerMatches -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0 -and -not (Get-Registration) -and -not (Test-LocalPort $port) -and $smokeProcesses.Count -eq 0) {
             Remove-Item -LiteralPath $serverData -Recurse -Force
         } else {
             Write-Warning 'Kept the smoke-owned data directory because cleanup could not prove it was safe to remove.'

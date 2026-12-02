@@ -185,6 +185,9 @@ jobs:
       - name: Install, upgrade, uninstall Server, and preserve data
         shell: pwsh
         run: ./packaging/windows/smoke-server-installer.ps1 -InstallerDirectory installers
+      - name: Verify the all-users Server service lifecycle
+        shell: pwsh
+        run: ./packaging/windows/smoke-server-installer.ps1 -InstallerDirectory installers -Scope AllUsers
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

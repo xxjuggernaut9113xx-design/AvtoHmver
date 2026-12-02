@@ -1,6 +1,10 @@
+use std::future::Future;
 use std::path::PathBuf;
 
 use clap::{Parser, Subcommand, ValueEnum};
+
+#[cfg(windows)]
+mod windows_server_service;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -14,6 +18,9 @@ struct Cli {
     /// Used by service definitions to make the selected mode explicit.
     #[arg(long)]
     background: bool,
+    #[cfg(windows)]
+    #[arg(long, hide = true)]
+    windows_service: bool,
     /// Optional read-only loopback gateway for an authenticated HTTPS reverse proxy.
     #[arg(long)]
     fanservice_gateway_port: Option<u16>,
@@ -75,9 +82,28 @@ impl From<ScopeArg> for avtohmver::edition::InstallScope {
     }
 }
 
-#[tokio::main]
-async fn main() -> anyhow::Result<()> {
+fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
+    #[cfg(windows)]
+    if cli.windows_service {
+        anyhow::ensure!(
+            matches!(cli.install_scope, Some(ScopeArg::AllUsers))
+                && !cli.docs
+                && cli.command.is_none(),
+            "Windows service mode requires the all-users Server scope."
+        );
+        return windows_server_service::dispatch(cli);
+    }
+    tokio::runtime::Runtime::new()?.block_on(run(cli, || Ok(()), async {
+        let _ = tokio::signal::ctrl_c().await;
+    }))
+}
+
+async fn run(
+    cli: Cli,
+    ready: impl FnOnce() -> anyhow::Result<()>,
+    stop: impl Future<Output = ()>,
+) -> anyhow::Result<()> {
     if cli.docs {
         print!("{}", avtohmver::DOCS_TEXT);
         return Ok(());
@@ -138,7 +164,10 @@ async fn main() -> anyhow::Result<()> {
     if let Some(port) = cli.fanservice_gateway_port {
         avtohmver::remote::start_viewer_gateway(&state, port).await?;
     }
-    let _ = tokio::signal::ctrl_c().await;
+    let status = ready();
+    if status.is_ok() {
+        stop.await;
+    }
     avtohmver::shutdown(&state).await;
-    Ok(())
+    status
 }

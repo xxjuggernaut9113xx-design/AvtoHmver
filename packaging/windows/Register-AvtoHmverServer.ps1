@@ -70,14 +70,15 @@ if ($Scope -eq 'AllUsers') {
     if (Get-Service -Name 'AvtoHmverServer'  -ErrorAction SilentlyContinue) {
         throw 'The AvtoHmver Server Windows service already exists. Uninstall or stop it before registering another server.'
     }
-    $binPath = '"{0}" --background --install-scope all-users' -f $resolvedServer
+    $binPath = '"{0}" --background --windows-service --install-scope all-users' -f $resolvedServer
     & sc.exe create AvtoHmverServer binPath= $binPath start= auto DisplayName= 'AvtoHmver Server'
     if ($LASTEXITCODE -ne 0) { throw 'Could not create the AvtoHmver Server Windows service.' }
     & sc.exe description AvtoHmverServer 'AvtoHmver Server local and Tailnet media backend'
     $scopeArgument = 'all-users'
     $startServer = {
-        & sc.exe start AvtoHmverServer
-        if ($LASTEXITCODE -ne 0) { throw 'AvtoHmver Server service was created but did not start.' }
+        Start-Service -Name 'AvtoHmverServer' -ErrorAction Stop
+        $serverService = Get-Service -Name 'AvtoHmverServer'
+        $serverService.WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Running, (New-TimeSpan -Seconds 45))
     }
 } else {
     $legacyTask = Get-ScheduledTask -TaskName 'Curator Server (Current User)' -ErrorAction SilentlyContinue
