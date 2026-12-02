@@ -881,3 +881,21 @@ mismatched registration, then waited for the old file's lock to clear,
 installed and registered the replacement payload, and preserved the
 unrelated sentinel. The fixture did not run an actual Server or replace a
 published older version.
+
+### Package byte comparison for the reinstall change
+
+Built both Server installers with `packaging/windows/build-server-installers.ps1`
+from a clean archive of `43e40f1a`, using the standalone Windows Server
+binary from GitHub Actions run `46924649419` at `ea0c4b68`. The diff between
+those commits changes packaging, a browser test, and evidence files. The
+Rust and Web build inputs match. Both installers passed `7z t`. The extracted
+Server binary matched the downloaded binary and all 139 static files and
+both PowerShell lifecycle scripts matched the clean archive byte for byte.
+Windows reported `NotSigned` for all three executables.
+
+- Standalone GitHub Actions Server SHA-256
+  `8121cb737590e610d4c625ac07b9022b638129c25c42c45b9eb7c53248cd6b47`
+- Locally assembled current-user installer SHA-256
+  `09d3000662a3ba7d915768d6d7172048c341757e7e73c35e5a2e88dca0099704`
+- Locally assembled all-users installer SHA-256
+  `e950ace5f73ef4565c0414e426e2b4120b04a070554f82b6e4c87e9671992b14`
