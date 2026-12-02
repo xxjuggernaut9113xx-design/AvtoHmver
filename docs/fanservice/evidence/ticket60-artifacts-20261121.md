@@ -907,3 +907,12 @@ The two GitHub binaries were both 20,072,960 bytes. All 24 differing bytes
 were in the PE/COFF timestamp, debug-directory timestamps, and CodeView
 GUID. The executable code and all bytes outside those fields matched. Use
 the exact hash from each run to identify the binary embedded in its installers.
+
+The [browser job in run 46977826175](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/46977826175/job/143816606476)
+passed at `d89ddbb9` using the isolated Server and browser fixtures. Its
+log includes the byte-for-byte media archive round trip, the mobile
+fullscreen HUD and offline recovery smoke, and the music timeline test
+that stopped the earlier run. The latter exercised the restored lead-in,
+pause and buffering, the final beat and control drain, and one settlement.
+The job supplies automated browser evidence. Physical Safari and the
+original Windows game remain separate acceptance checks.
