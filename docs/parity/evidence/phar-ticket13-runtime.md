@@ -112,3 +112,14 @@ human review retains precedence. The database regression verifies
 all three outcomes using the normal persistence path. The locked
 library suite passed 355 tests with 10 opt-in tests skipped. Strict
 Clippy passed for the library and tests.
+
+## Held-out dataset availability
+
+The Muse handoff for issue #13 includes an empty held-out manifest. Muse
+reported checking the 1.3 GB kit on disk and finding model checkpoints and
+a repository checkout, with zero evaluation clips across the 17 labels.
+Muse also reported that the maintainer declined access to the official
+validation data on December 1, 2026. The neutral replay above remains
+runtime evidence. Labeled accuracy remains unmeasured. Acceptance still
+requires a separate, rights-cleared, human-annotated held-out set covering
+all 17 labels and a neutral example.
