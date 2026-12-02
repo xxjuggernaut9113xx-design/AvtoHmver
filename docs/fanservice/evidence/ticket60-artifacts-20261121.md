@@ -370,6 +370,17 @@ After the stock uninstall, a read-only query found exactly one new
 `ended_state=completed`. The post-session fixture files kept their
 hashes through uninstall, and the original Host shortcut was restored.
 
+The exact installed `c9166c95` Viewer validated the rebuilt Server
+on the same computer's Tailnet address and played `Parity video 0.mp4`
+with the bundled player. The decoded frame and clock held at 7 seconds
+while paused. The +10s control moved the clock to 17 seconds while
+still paused. Resume advanced the clock to 38.5 seconds, and the
+player reached Finished at 40.083332 seconds. File → Quit returned
+code 0. The stock uninstaller removed the Viewer and registration,
+and the saved Server identity survived uninstall. The harness archived
+the fixture preference, cleared it from the active profile, and closed
+the owned Server and listener. This run used one physical computer.
+
 `cargo build --offline --locked --release -p avtohmver-desktop --bin AvtoHmver`
 passed with Rust 1.98.0 on Windows x64 MSVC from the same source archive.
 The executable reported `AvtoHmver Host 0.3.4`, was unsigned, and had
