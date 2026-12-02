@@ -740,3 +740,28 @@ another packet from live Server, the pinned saved snapshot with the
 Server listener closed, and live Server after restarting the same
 library. Invalidating gameplay revoked the lease. Both listeners
 were confirmed closed after the run. The original game stayed closed.
+
+### Current original-game batch preflight
+
+The shipped avformat harness repeated all three opens against rebuilt
+Server `c9166c95` (SHA-256
+`76ca7e44ce467b8d4cab3414518a3d97b2514b1ec90df204cf6d311e0739b9a0`).
+It opened, read and sought through live, saved and reconnected
+playback. Session invalidation revoked the relay; both listeners closed.
+This run used a simulated game heartbeat with the original game closed.
+
+The live-game fixture preflight verified all 20 installed runtime
+files, the rebuilt Server hash, the current snapshot manifest and
+its two media files, the extracted neutral still and videos, and
+both original background loops. The selected saved generation had
+zero active pins. The local batch launcher, checked with the
+PowerShell parser, uses those disposable profiles and holds the
+game open for up to 30 minutes across its normal menu returns.
+
+The batch can display the original background around the imported
+video, exercise a Server outage with the saved snapshot, verify
+live recovery and the HUD notices, complete the timed round, and
+inspect the imported still in a second round. A playable native
+foreground pack is still required to exercise original-pack
+fallback. The still round checks presentation and native image
+playback. Switching its source during an outage remains open.
