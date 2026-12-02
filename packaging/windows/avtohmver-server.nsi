@@ -67,6 +67,18 @@ Function PharPageLeave
 FunctionEnd
 
 Section "AvtoHmver Server" SecServer
+  ${If} ${FileExists} "$INSTDIR\avtohmver-server.exe"
+    InitPluginsDir
+    SetOutPath "$PLUGINSDIR"
+    File "${AVTOHMVER_STAGE}\Register-AvtoHmverServer.ps1"
+    StrCpy $0 1
+    ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\Register-AvtoHmverServer.ps1" -Scope "${SERVER_SCOPE}" -ServerPath "$INSTDIR\avtohmver-server.exe" -PrepareUpgrade' $0
+    ${If} $0 != 0
+      MessageBox MB_ICONSTOP "Could not stop the installed AvtoHmver Server for replacement. Close the Server and retry installation." /SD IDOK
+      SetErrorLevel $0
+      Abort
+    ${EndIf}
+  ${EndIf}
   Delete "$SMPROGRAMS\Curator\Curator Server.lnk"
   Delete "$DESKTOP\Curator Server.lnk"
   RMDir "$SMPROGRAMS\Curator"

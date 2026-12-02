@@ -159,12 +159,16 @@ try {
     Wait-ServerReady $serverExecutable
     Assert-DataSentinel
 
-    # Stop the smoke-owned instance before replacing its executable. The
-    # current-user task is ours because preflight required it to be absent.
-    Stop-ScheduledTask -TaskName $taskName
-    Wait-ServerStopped $serverExecutable
+    # Reapply the same package while the Server is running, so the installer
+    # must stop its own registration before trying to replace the executable.
+    $beforeReinstall = @(Get-SmokeServerProcesses $serverExecutable)
+    if ($beforeReinstall.Count -ne 1) { throw 'Expected one running Server before reinstall.' }
     Invoke-Installer $installer
     Wait-ServerReady $serverExecutable
+    $afterReinstall = @(Get-SmokeServerProcesses $serverExecutable)
+    if ($afterReinstall.Count -ne 1 -or $afterReinstall[0].Id -eq $beforeReinstall[0].Id) {
+        throw 'The installer did not restart the running Server during reinstall.'
+    }
     Assert-DataSentinel
 
     $uninstaller = Join-Path $installPath 'Uninstall AvtoHmver Server.exe'

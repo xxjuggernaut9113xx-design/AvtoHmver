@@ -7,13 +7,51 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$ServerPath,
 
-    [switch]$EnablePhar
+    [switch]$EnablePhar,
+
+    [switch]$PrepareUpgrade
 )
 
 $ErrorActionPreference = 'Stop'
 $resolvedServer = (Resolve-Path -LiteralPath $ServerPath).Path
 if (-not (Test-Path -LiteralPath $resolvedServer -PathType Leaf)) {
     throw "AvtoHmver Server executable was not found: $ServerPath"
+}
+
+$taskName = 'AvtoHmver Server (Current User)'
+if ($PrepareUpgrade) {
+    # Stop only the registration that owns the executable being replaced.
+    # Keep the registration in place until the new payload has been installed.
+    if ($Scope -eq 'AllUsers') {
+        $service = Get-CimInstance Win32_Service -Filter "Name='AvtoHmverServer'"
+        if ($service) {
+            $command = [regex]::Match($service.PathName, '^\s*(?:"([^"]+)"|(\S+))')
+            $target = if ($command.Groups[1].Success) { $command.Groups[1].Value } else { $command.Groups[2].Value }
+            if ($target -ine $resolvedServer) { throw 'The installed Server service points to a different executable.' }
+            if ($service.State -ne 'Stopped') { Stop-Service -Name $service.Name -ErrorAction Stop }
+        }
+    } else {
+        $task = Get-ScheduledTask -TaskName $taskName -TaskPath '\' -ErrorAction SilentlyContinue
+        if ($task) {
+            if (@($task.Actions).Count -ne 1 -or $task.Actions[0].Execute -ine $resolvedServer) {
+                throw 'The installed Server task points to a different executable.'
+            }
+            if ($task.State -eq 'Running') { Stop-ScheduledTask -InputObject $task -ErrorAction Stop }
+        }
+    }
+
+    # Windows can hold the image open briefly after the stop command returns.
+    $deadline = [DateTime]::UtcNow.AddSeconds(15)
+    do {
+        try {
+            $handle = [IO.File]::Open($resolvedServer, 'Open', 'ReadWrite', 'None')
+            $handle.Dispose()
+            return
+        } catch [IO.IOException] {
+            if ([DateTime]::UtcNow -ge $deadline) { throw }
+            Start-Sleep -Milliseconds 250
+        }
+    } while ($true)
 }
 
 if ($Scope -eq 'AllUsers') {
@@ -47,7 +85,6 @@ if ($Scope -eq 'AllUsers') {
         Stop-ScheduledTask -InputObject $legacyTask
         Unregister-ScheduledTask -InputObject $legacyTask -Confirm:$false
     }
-    $taskName = 'AvtoHmver Server (Current User)'
     $taskAction = New-ScheduledTaskAction -Execute $resolvedServer -Argument '--background --install-scope current-user'
     $taskTrigger = New-ScheduledTaskTrigger -AtLogOn
     $taskSettings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Days 0)
