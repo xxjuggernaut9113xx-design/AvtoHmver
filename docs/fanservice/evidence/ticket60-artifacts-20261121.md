@@ -585,6 +585,32 @@ observations above. The retained #59 upgrade record identifies an
 emulator and debug APK. Neither record supplies current physical-device
 acceptance for this release gate.
 
+### Current Windows Server and iPhone-shaped WebKit preflight
+
+The archived `c9166c95` current-user Server executable served the Library
+and Fanservice over both its Tailnet IP and MagicDNS name. A client on
+the same Windows computer received HTTP 200 for both pages, verified a
+neutral PNG byte for byte, and checked MP4 HEAD metadata plus leading
+and suffix HTTP 206 responses against the original clip. The fixture
+listener closed after the check.
+
+Playwright 1.64.1 WebKit ran the same archive's Web assets in a
+390 × 844 iPhone-shaped touch context with virtual time and synthetic
+neutral media. Rotation cancelled an active touch hold and preserved
+the portrait and landscape controls. Prejac finished. The Edge run
+exercised normal and perfect timing, both Mercy choices, a restored
+hold and replay, fixed-base continuation, and bank payout. It recorded
+12 edges, 510 bank points, a win, and one settled session. The four
+asset hashes in the Edge report match the clean archive.
+The separate media-resume smoke passed same-image recovery in Edge
+and WebKit and MP4 position recovery in Edge.
+
+Twenty-two Fanservice Web files differ from the `d1468623` revision
+referenced in the #58 closure. The release still needs Safari testing
+from a physical iPhone on the Tailnet, including playback, rotation,
+interruption recovery, and offline transfer. Android is excluded from
+the current #60 acceptance criteria.
+
 ## Installed Android debug artifact
 
 On 2026-11-22, a disposable API 35 emulator cloned from the existing
