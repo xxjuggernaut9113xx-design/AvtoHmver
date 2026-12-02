@@ -872,8 +872,12 @@ retry bound caused the directly invoked uninstaller to exit with code 1 and
 preserve the executable and uninstaller. On a second attempt through the
 normal NSIS entry point, the uninstaller waited until the fixture released
 the lock, then removed both files and preserved an unrelated sentinel.
-The stock scheduled-task path still needs a passing run on the disposable
-runner. [Rerun 46977826175](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/46977826175)
+The [stock Server smoke step in run 46977826175](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/46977826175/job/143825682889)
+passed at `d89ddbb9` on GitHub's disposable Windows runner. It checked the
+installed task target, Server HTTP startup, same-version reinstall after
+a test-controlled stop, uninstall of the running instance and preservation
+of the data sentinel and unrelated install-directory file. The newer
+installer-controlled stop is tested separately below.
 
 ### Reinstall while the Server is running
 
@@ -961,3 +965,10 @@ for Windows local administrator privileges because the existing Serve
 configuration contains a filesystem path. The existing route stayed in
 place, no test HTTPS route was added, and both fixture listeners closed.
 Physical Safari and offline service-worker acceptance are still open.
+
+The same fixture's local Viewer gateway served exact bytes for
+`play.html`, `play.js`, `run.js`, and `sw.js`, returned the expected MP4
+byte range, and denied a Host-only source write with HTTP 403 even when
+the request supplied a loopback forwarded address. Both listeners closed
+after the check. This verifies the intended backend for a temporary
+HTTPS route.
