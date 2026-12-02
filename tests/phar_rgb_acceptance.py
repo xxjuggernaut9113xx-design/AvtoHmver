@@ -7,7 +7,8 @@ private --labeled-manifest JSON array of {"video": "relative/or/absolute/path",
 "label": "model-label-or-neutral"} entries. Label each clip consistently over
 the first 14 seconds. Run --check-manifest first to verify all required labels,
 readable files, and distinct bytes without loading the model. Labeled reports
-use clip hashes in place of file paths.
+use clip hashes in place of file paths. Labeled evaluation exits unsuccessfully
+if any class lacks a correct top-1 prediction or no neutral windows were decoded.
 """
 import argparse
 import contextlib
@@ -83,12 +84,12 @@ def summarize_labeled(videos, labels):
         row["clips"] += 1
         row["windows"] += len(windows)
         row["correct_top1"] += sum(w["label"] == expected for w in windows)
+    missing = [label for label, row in by_label.items() if not row["correct_top1"]]
     return {
         "by_label": by_label,
-        "labels_without_correct_top1": [
-            label for label, row in by_label.items() if not row["correct_top1"]
-        ],
+        "labels_without_correct_top1": missing,
         "neutral": neutral,
+        "label_coverage_passed": not missing and neutral["windows"] > 0,
     }
 
 
@@ -113,7 +114,7 @@ def main():
     try:
         labeled = args.labeled_manifest is not None
         labeled_inputs = labeled_clips(args.labeled_manifest, module.LABELS) if labeled else None
-        if args.check_manifest:
+        if labeled:
             counts = check_manifest(labeled_inputs, module.LABELS)
     except OSError as error:
         parser.error("The labeled manifest could not be read." if labeled else str(error))
@@ -163,7 +164,7 @@ def main():
         if args.device != "cpu":
             report["peak_allocated_bytes"] = model.torch.cuda.max_memory_allocated()
             report["peak_reserved_bytes"] = model.torch.cuda.max_memory_reserved()
-        report["passed"] = True
+        report["passed"] = not labeled or report["labeled_results"]["label_coverage_passed"]
     except Exception as error:
         report["passed"] = False
         report["error"] = type(error).__name__ if labeled else str(error)

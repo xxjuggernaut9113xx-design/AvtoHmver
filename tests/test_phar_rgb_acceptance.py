@@ -10,6 +10,24 @@ from workers.action_worker import LABELS
 
 
 class LabeledAcceptanceTests(unittest.TestCase):
+    def test_inference_checks_label_coverage_before_accessing_environment(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            manifest = root / "partial.json"
+            manifest.write_text(json.dumps([
+                {"video": "neutral.mp4", "label": "neutral"}
+            ]), encoding="utf-8")
+            output = root / "result.json"
+            result = subprocess.run([
+                sys.executable, "-m", "tests.phar_rgb_acceptance",
+                "--environment", str(root / "unavailable"),
+                "--labeled-manifest", str(manifest), "--output", str(output),
+            ], text=True, capture_output=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("Missing manifest labels:", result.stderr)
+            self.assertNotIn(str(root), result.stderr)
+            self.assertFalse(output.exists())
+
     def test_cli_preflights_all_worker_labels_without_a_managed_environment(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -71,6 +89,18 @@ class LabeledAcceptanceTests(unittest.TestCase):
         ], ("position-a", "position-b"))
         self.assertEqual(results["by_label"]["position-a"]["correct_top1"], 1)
         self.assertEqual(results["labels_without_correct_top1"], ["position-b"])
+        self.assertFalse(results["label_coverage_passed"])
         self.assertEqual(results["neutral"], {
             "clips": 1, "windows": 2, "windows_at_or_above_0_70": 1,
         })
+
+    def test_summary_requires_decoded_neutral_windows_even_when_all_labels_were_correct(self):
+        clips = [
+            {"expected_label": "position-a", "result": {"windows": [
+                {"label": "position-a", "score": 0.8},
+            ]}},
+            {"expected_label": "neutral", "result": {"windows": []}},
+        ]
+        self.assertFalse(summarize_labeled(clips, ("position-a",))["label_coverage_passed"])
+        clips[1]["result"]["windows"] = [{"label": "position-a", "score": 0.2}]
+        self.assertTrue(summarize_labeled(clips, ("position-a",))["label_coverage_passed"])

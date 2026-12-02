@@ -64,3 +64,11 @@ The output gives label counts without paths, and explicitly reports
 test suite. The manifest check cannot establish clip content or label
 correctness. Run the existing labeled-inference command on the actual
 ground-truth clips for acceptance.
+
+The labeled inference command now runs the same manifest checks before
+loading the checkpoint. Its report preserves the per-class counts and
+neutral confidence observations, and its exit status fails if any of
+the 17 classes lacks a correct top-1 window or if no neutral window
+was decoded. Neutral confidence remains separately reported for review.
+Seven evaluator tests passed, including an incomplete manifest and
+an inference result with a missing class or no neutral windows.
