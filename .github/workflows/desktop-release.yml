@@ -111,7 +111,7 @@ jobs:
           if-no-files-found: warn
 
   windows:
-    needs: [validate, fanservice-browser]
+    needs: validate
     runs-on: windows-latest
     strategy:
       matrix:
