@@ -765,3 +765,39 @@ inspect the imported still in a second round. A playable native
 foreground pack is still required to exercise original-pack
 fallback. The still round checks presentation and native image
 playback. Switching its source during an outage remains open.
+
+### Installed original-game batch, December 1, 2026 local time
+
+The pinned game used the installed `c9166c95` mod and rebuilt Server
+with the retained two-video snapshot. Server stopped at
+00:15:46.572 UTC on December 2. The live HUD at 17 of 100 strokes
+showed “Playing saved snapshot.” The original animated background
+was visible around the neutral portrait video. The trace recorded
+five saved HTTP 206 responses during the outage.
+
+The same Server library returned at 00:16:24.765 UTC. Two new
+decoder opens received live HTTP 206 at 00:16:26.309 and .346 UTC.
+The next open returned 410 at 00:16:26.408, and a previously valid
+open returned 404 at 00:16:29.638. The video frame froze while the
+animated background and gameplay continued. Only prepared IDs 111
+and 112 appeared in the request trace. The fixture did not capture
+the reason for the lease revocation because the helper started
+without authorization diagnostics. The native round still reached
+Victory at 3:24 with 118 strokes, 122 XP and 11 UP.
+
+The same game process returned to the original menu. Unlocks disabled
+the video pack and enabled the one-card PNG pack at zero cost. The
+owned Server stopped again and its listener closed before the second
+round. The game's filter admitted one entry. Its static loader read
+the extracted `0_medium_parity portrait.png`, dropped an obsolete
+slot revision and displayed the current PNG during play. The imported
+image filled both sidelines with a blurred copy and obscured the
+original animated background. This confirms local imported still
+playback without Server and reproduces the remaining still-layout bug.
+The still source was the extracted pack, and the fixture still had no
+playable original foreground pack.
+
+The game, companion, and Server exited. The saved generation remained
+with zero pins. Screens and the HTTP trace are retained locally under
+`.test-tmp/ticket33-clean-profile-replay` and
+`.test-tmp/ticket33-installed-outage-89b0a1b7fd9b4c29bb379b49de44aeb6.jsonl`.
