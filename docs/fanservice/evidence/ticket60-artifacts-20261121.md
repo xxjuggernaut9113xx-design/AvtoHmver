@@ -176,6 +176,31 @@ all 20. Only `Native/video-relay.mjs` changed. All 11 protected files
 kept their original hashes. The pinned helpers remained unsigned and
 the game stayed closed.
 
+The December 2 lifecycle replay archived `7c5f167ef7b862668bd066b585b2e3ad3873fafa`
+twice with `git archive --format=zip <commit> LICENSE mod`. Both ZIPs
+matched SHA-256
+`2f65c164b12c8db904131310e9fd498784382f4259bff6d21385a3fbcbc18662`.
+The ZIP and detailed hash report are under
+`E:/avtohmver-build/ticket60-mod-7c5f167e-lifecycle`.
+
+In the isolated pinned game tree, the standard installer installed
+the `c9166c95` baseline from its archive, upgraded to this archive,
+then removed all 20 managed files. `Native/host.mjs` and
+`Native/video-relay.mjs` changed on upgrade. The retained ownership
+record was disabled, and all 11 protected files kept their SHA-256
+hashes. The CEF and decoder helpers matched the previously recorded
+hashes and Authenticode reported both unsigned. The game stayed
+closed.
+
+All 20 files in the December 2 played fixture verified against its
+own manifest. Eighteen matched the archive installation byte for byte.
+`Native/video-relay.mjs` and `Scripts/video_session.lua` matched with
+CRLF and LF line endings normalized. The separate layout probe was
+not a managed runtime file. The clean archive's 118 native Node tests
+passed. The 70 Python v0.05 tests from the same revision produced
+69 passes and one permission-dependent symlink skip.
+[December 2 installed gameplay evidence](ticket31-native-video-20261121.md#installed-reconnect-and-still-replay-on-december-2)
+
 ## Windows Server build
 
 `cargo build --offline --locked --release -p avtohmver --bin avtohmver-server`
