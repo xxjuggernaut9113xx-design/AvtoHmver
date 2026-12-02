@@ -916,3 +916,22 @@ that stopped the earlier run. The latter exercised the restored lead-in,
 pause and buffering, the final beat and control drain, and one settlement.
 The job supplies automated browser evidence. Physical Safari and the
 original Windows game remain separate acceptance checks.
+
+### Host and Viewer installer payload comparison
+
+Built the four Host and Viewer NSIS installers with
+`packaging/windows/build-desktop-installers.ps1` from a clean archive of
+`43e40f1a`. The standalone binaries and pinned runtimes came from GitHub
+Actions run `46924649419` at `ea0c4b68`. Desktop Rust and packaging inputs
+match across the two commits. All four installers passed `7z t`. Each
+extracted binary matched its downloaded standalone executable. Both Host
+installers contained six matching runtime files and both Viewer installers
+contained two matching runtime DLLs. Authenticode reported `NotSigned` for
+the standalone executables and all four installers.
+
+- Host standalone `32bb6cec2253281de824b8b9213bdc2b1d0277b4c1aae8509a2e547852f51e4d`
+- Host current-user `38ba37b771323e6dc8f73c0cc8622dec4523bb21095e2af997a33396dbfa9718`
+- Host all-users `7d28878ba15ce3f07394b0cb7851247e4eba5d40b5b636f55b894542974535da`
+- Viewer standalone `60952e1b80345c05324425d9cae01355f86ac1e86c2d5d6f5140600d42ca0b0f`
+- Viewer current-user `1a63dc81ceeb34a3371c30b7913f7a0df457dc73bea72478fbfb020566f4e20a`
+- Viewer all-users `db452759eacab27a516f23e145a9524f766dc748222692836be8d3a840c6f841`
