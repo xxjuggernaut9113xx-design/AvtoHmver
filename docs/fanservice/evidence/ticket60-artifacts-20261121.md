@@ -201,6 +201,32 @@ passed. The 70 Python v0.05 tests from the same revision produced
 69 passes and one permission-dependent symlink skip.
 [December 2 installed gameplay evidence](ticket31-native-video-20261121.md#installed-reconnect-and-still-replay-on-december-2)
 
+## December 2 CI and fullscreen browser replay
+
+The initial branch dispatch at `d9c8e825` passed lockfile validation,
+Clippy and the test matrix on Windows and Linux. The separate
+dependency audit flagged four packages. The Linux browser job also
+stopped at the old mobile item-control assertion, which expected the
+hotbar before the fullscreen session started. The Windows installer
+job was skipped. [Initial branch run](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/46836375458)
+
+The patched `ea0c4b68` run passed dependency security and Linux
+validation. The Windows build now depends on validation so its
+installer check can run alongside browser acceptance. A release tag
+still requires both jobs and the dependency audit. [Patched branch run](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/46924649419)
+
+Locally, all 18 browser runner checks passed with the `ea0c4b68`
+Web assets and test files over the retained isolated Rust fixture.
+At a 568 × 320 touch viewport, the regression reproduced a center
+tap opening Pause and unintentionally opening Inventory on the older
+build. The same tap opened only Pause with the change. The combined
+run used Edge. A separate WebKit 27.2 check passed center touch,
+keyboard and assistive activation, early release, and one held
+Finish. The wider WebKit HUD smoke timed out waiting for natural
+Finish eligibility on both revisions. These observations cover
+local browser runs with synthetic media. Physical iPhone Safari and
+the stock Windows installer remain separate acceptance runs.
+
 ## Windows Server build
 
 `cargo build --offline --locked --release -p avtohmver --bin avtohmver-server`
