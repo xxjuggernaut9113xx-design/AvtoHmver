@@ -746,3 +746,8 @@ assets and bundled licenses. All 139 Web files matched the previously
 tested `10582159` Server bundle byte for byte. The complete clean
 source ZIP SHA-256 was
 `00f129f09a115232104d582ef110483d06a8b44b39ce94e5bf2054a8bcc8ddfe`.
+
+The same clean archive passed `cargo test --workspace --locked --offline`
+on Windows with exit code 0. The Server library passed 355 tests with
+10 opt-in cases ignored, the desktop library passed 85 with five
+ignored, and Viewer passed all three. No tests failed.
