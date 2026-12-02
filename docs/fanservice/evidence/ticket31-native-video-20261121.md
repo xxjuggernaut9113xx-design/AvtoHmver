@@ -893,6 +893,26 @@ valid `BoundWidget`. The Lua fixture covers this case with two
 distinct textures. Runtime layout still needs a source association
 at publication that covers both cached and newly decoded stills.
 
+### Cached and decoded still publication calls
+
+The pinned executable was rehashed before reading the setter calls. Both
+decoded completions dispatch through the same virtual slot, `0x328`, at
+`0x1482492ba` and `0x14824e2a0`. Each six-byte instruction decodes as
+`ff9028030000`. The three cached branches at `0x148289957`, `0x14828aa6a`,
+and `0x14828cc45` load the same slot into `r9` and dispatch with the
+three-byte instruction `41ffd1`. The branches pass the widget in `rcx`,
+the selected texture in `rdx`, and clear `r8d`. These calls provide a
+publication boundary even if a still reuses the same texture address.
+
+The first completion stores the filename at closure offset `0x30`. The
+second completion stores it at `0x18` and reads its length at `0x20`.
+Other calls in the same functions also use virtual slot `0x328` without
+constructing those arguments. Their receiver and role remain unverified.
+Matching only the virtual slot, or reading the controller's requested
+filename, cannot establish that an imported still is visible. This is
+static evidence from the tested build. The native observer and the
+actual-game layout retest are still pending.
+
 ### Reject repeated requests on a failed decoder open
 
 The December 2 trace showed 92 requests on the same failed open
