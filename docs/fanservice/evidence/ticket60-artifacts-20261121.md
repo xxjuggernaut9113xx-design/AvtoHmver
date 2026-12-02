@@ -192,6 +192,16 @@ hashes. The CEF and decoder helpers matched the previously recorded
 hashes and Authenticode reported both unsigned. The game stayed
 closed.
 
+The next replay installed `7c5f167e`, upgraded to `ea597ee3`, and removed
+all 20 installer-owned files. Only `Native/video-relay.mjs` changed on
+upgrade. All 11 protected files retained their SHA-256 hashes. Two
+independently generated `ea597ee3` archives matched SHA-256
+`b7243d8edec3dff7283ffb92c1a83eb3266baeef12ffb765fd166ae1779df390`.
+The archive and lifecycle report are under
+`E:/avtohmver-build/ticket60-mod-ea597ee3-lifecycle`. The helper hashes
+and unsigned status matched the previous replay. The game stayed closed
+throughout this installer check.
+
 All 20 files in the December 2 played fixture verified against its
 own manifest. Eighteen matched the archive installation byte for byte.
 `Native/video-relay.mjs` and `Scripts/video_session.lua` matched with
