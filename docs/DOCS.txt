@@ -228,8 +228,8 @@ marker under <data-dir>/phar.
 
 The adapter invokes the upstream multimodal demo rather than treating an
 arbitrary file as a TorchScript model. Its exact 17-class mapping permits Fast
-evidence only for sexual-action/position classes after two consecutive windows
-at the required threshold. `kissing` and `fondling` never qualify; `cumshot`
+evidence only when the same qualifying action or position appears in two
+consecutive windows at the required threshold. `kissing` and `fondling` never qualify; `cumshot`
 and `facial-cumshot` remain evidence only and never cause automatic Cum.
 
 P-HAR runs in a managed native CUDA or supported AMD ROCm environment. Auto

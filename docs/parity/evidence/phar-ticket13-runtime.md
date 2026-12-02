@@ -94,3 +94,12 @@ The two focused Rust tests for Fast qualification passed. The
 CPU and CUDA records under `E:/avtohmver-build/phar-ticket13-neutral-dec02`
 report execution success and `accuracy_evaluated: false`. The
 manually labeled clips are still needed to establish class coverage.
+
+The application now applies the same adjacent-window validation to
+Fast suggestions and position tags. Both windows must contain the
+same qualifying class, have scores in 0.70–1.0, and have forward
+timestamps within the allowed gap. The Rust regression replays the
+measured neutral scores and verifies that neither result is emitted.
+It also checks that two different high-confidence classes cannot
+combine into a Fast suggestion. The locked library run passed 355
+tests with 10 opt-in tests skipped.

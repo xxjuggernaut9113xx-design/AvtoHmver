@@ -699,7 +699,7 @@ fn compact_detections(detections: &[Detection]) -> Value {
 /// never assigns Cum automatically.
 fn phar_fast_label(label: &str) -> bool {
     matches!(
-        label.trim().to_ascii_lowercase().as_str(),
+        label,
         "handjob"
             | "fingering"
             | "titjob"
@@ -716,56 +716,42 @@ fn phar_fast_label(label: &str) -> bool {
     )
 }
 
-/// A qualifying P-HAR class must appear in two adjacent temporal windows at
-/// >= .70. Kissing, fondling, and climax classes are explicitly insufficient.
+fn repeated_phar_class(first: &ActionWindow, second: &ActionWindow) -> Option<String> {
+    let label = first.label.trim();
+    (label.eq_ignore_ascii_case(second.label.trim())
+        && (0.70..=1.0).contains(&first.score)
+        && (0.70..=1.0).contains(&second.score)
+        && first.start_secs.is_finite()
+        && first.end_secs.is_finite()
+        && second.start_secs.is_finite()
+        && second.end_secs.is_finite()
+        && first.start_secs >= 0.0
+        && first.end_secs > first.start_secs
+        && second.end_secs > second.start_secs
+        && second.start_secs > first.start_secs
+        && second.start_secs <= first.end_secs + 0.75)
+        .then(|| label.to_ascii_lowercase())
+}
+
+/// The same qualifying P-HAR class must appear in two adjacent temporal
+/// windows at >= .70. Kissing, fondling, and climax classes are insufficient.
 pub fn phar_fast_suggestion(windows: &[ActionWindow]) -> Option<f32> {
-    let mut previous_end: Option<f64> = None;
-    let mut previous_score = 0.0_f32;
-    for window in windows {
-        let qualified =
-            phar_fast_label(&window.label) && window.score.is_finite() && window.score >= 0.70;
-        let adjacent = previous_end
-            .map(|end| window.start_secs <= end + 0.75)
-            .unwrap_or(false);
-        if qualified && previous_score >= 0.70 && adjacent {
-            return Some(previous_score.min(window.score));
-        }
-        if qualified {
-            previous_end = Some(window.end_secs);
-            previous_score = window.score;
-        } else {
-            previous_end = None;
-            previous_score = 0.0;
-        }
-    }
-    None
+    windows.windows(2).find_map(|pair| {
+        let label = repeated_phar_class(&pair[0], &pair[1])?;
+        phar_fast_label(&label).then(|| pair[0].score.min(pair[1].score))
+    })
 }
 
 fn phar_position_tags(windows: &[ActionWindow]) -> std::collections::BTreeSet<String> {
     windows
         .windows(2)
         .filter_map(|pair| {
-            let a = &pair[0];
-            let b = &pair[1];
-            let label = a.label.trim().to_ascii_lowercase();
-            let position = matches!(
+            let label = repeated_phar_class(&pair[0], &pair[1])?;
+            matches!(
                 label.as_str(),
                 "doggy" | "the-snake" | "anal" | "missionary" | "cowgirl" | "scoop-up" | "69"
-            );
-            (position
-                && label == b.label.trim().to_ascii_lowercase()
-                && (0.70..=1.0).contains(&a.score)
-                && (0.70..=1.0).contains(&b.score)
-                && a.start_secs.is_finite()
-                && a.end_secs.is_finite()
-                && b.start_secs.is_finite()
-                && b.end_secs.is_finite()
-                && a.start_secs >= 0.0
-                && a.end_secs > a.start_secs
-                && b.end_secs > b.start_secs
-                && b.start_secs > a.start_secs
-                && b.start_secs <= a.end_secs + 0.75)
-                .then(|| format!("position:{label}"))
+            )
+            .then(|| format!("position:{label}"))
         })
         .collect()
 }
@@ -1196,7 +1182,7 @@ mod tests {
             score: 0.9,
         }];
         assert_eq!(phar_fast_suggestion(&one), None);
-        let pair = vec![
+        let mut pair = vec![
             ActionWindow {
                 start_secs: 0.0,
                 end_secs: 2.0,
@@ -1211,6 +1197,18 @@ mod tests {
             },
         ];
         assert_eq!(phar_fast_suggestion(&pair), Some(0.8));
+        pair[1].label = "  Blowjob ".into();
+        assert_eq!(phar_fast_suggestion(&pair), Some(0.8));
+        pair[1].label = "handjob".into();
+        assert_eq!(phar_fast_suggestion(&pair), None);
+        pair[1].label = pair[0].label.clone();
+        pair[1].score = 1.01;
+        assert_eq!(phar_fast_suggestion(&pair), None);
+        pair[1].score = 0.8;
+        pair[1].start_secs = pair[0].start_secs;
+        assert_eq!(phar_fast_suggestion(&pair), None);
+        pair[1].start_secs = 2.8;
+        assert_eq!(phar_fast_suggestion(&pair), None);
         let idle = vec![
             ActionWindow {
                 start_secs: 0.0,
@@ -1226,6 +1224,22 @@ mod tests {
             },
         ];
         assert_eq!(phar_fast_suggestion(&idle), None);
+        let neutral = vec![
+            ActionWindow {
+                start_secs: 0.0,
+                end_secs: 7.0,
+                label: "anal".into(),
+                score: 0.779_913_1,
+            },
+            ActionWindow {
+                start_secs: 7.0,
+                end_secs: 14.0,
+                label: "anal".into(),
+                score: 0.610_073_75,
+            },
+        ];
+        assert_eq!(phar_fast_suggestion(&neutral), None);
+        assert!(phar_position_tags(&neutral).is_empty());
     }
 
     #[test]
