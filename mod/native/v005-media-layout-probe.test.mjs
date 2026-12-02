@@ -18,7 +18,7 @@ test('native layout sampling waits for the age gate and distinguishes foreground
     local hud = object({IsInViewport = function() return hudVisible end,
       GetCachedGeometry = function() return {x=0, y=0, width=1920, height=1080} end})
     local mediaWidth = 1920
-    local mediaWidget = object({GetCachedGeometry = function()
+    local mediaWidget = object({RenderTransform = {Scale = {X=0.9, Y=0.9}}, GetCachedGeometry = function()
       return {x=(1920-mediaWidth)/2, y=54, width=mediaWidth, height=972}
     end})
     local foreground = object({bEnableSingleLayoutBackdropFill = true,
@@ -56,6 +56,7 @@ test('native layout sampling waits for the age gate and distinguishes foreground
     assert(records[1]:find('backdropFill=true', 1, true))
     assert(records[1]:find('HUD bounds=0,0 1920x1080', 1, true))
     assert(records[1]:find('bounds=0,54 1920x972', 1, true))
+    assert(records[1]:find('renderScale=0.9x0.9', 1, true))
     assert(not records[1]:find('synthetic.mp4', 1, true), 'local filename was logged')
     mediaWidth = 1728
     sample()
@@ -65,23 +66,30 @@ test('native layout sampling waits for the age gate and distinguishes foreground
     sample()
     assert(#records == 3)
     assert(records[3]:find('bounds=unavailable', 1, true))
-    local displayed = object({GetAddress = function() return 10 end})
-    local pending = object({GetAddress = function() return 11 end})
+    local displayed = object({GetAddress = function() return 10 end,
+      Blueprint_GetSizeX = function() return 320 end, Blueprint_GetSizeY = function() return 480 end})
+    local pending = object({GetAddress = function() return 11 end,
+      Blueprint_GetSizeX = function() return 1280 end, Blueprint_GetSizeY = function() return 720 end})
     foreground.IsCurrentMediaStreamedVideo = function() return false end
     foreground.StaticImageTexture = displayed
     foreground.PendingStaticTexture = pending
     mediaWidget.Brush = {ResourceObject=displayed}
     sample()
     assert(#records == 4)
-    assert(records[4]:find('source=other presentedTexture=static', 1, true))
+    assert(records[4]:find('source=other presentedTexture=static#1 320x480', 1, true))
     mediaWidget.Brush.ResourceObject = pending
     sample()
     assert(#records == 5)
-    assert(records[5]:find('source=other presentedTexture=pending', 1, true))
+    assert(records[5]:find('source=other presentedTexture=pending#2 1280x720', 1, true))
+    foreground.StaticImageTexture = pending
+    foreground.PendingStaticTexture = nil
+    sample()
+    assert(#records == 6)
+    assert(records[6]:find('source=other presentedTexture=static#2 1280x720', 1, true))
     now = 302
     foreground.bEnableSingleLayoutBackdropFill = false
     sample()
-    assert(#records == 5, 'probe ran past its sample window')
+    assert(#records == 6, 'probe ran past its sample window')
   `;
   const status = lauxlib.luaL_dostring(state, to_luastring(script));
   const message = status === lua.LUA_OK ? '' : to_jsstring(lua.lua_tostring(state, -1));

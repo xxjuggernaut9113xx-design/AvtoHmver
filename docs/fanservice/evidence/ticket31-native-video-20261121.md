@@ -828,3 +828,12 @@ fixture verified that it distinguishes a presented static texture
 from a pending one, emits no local filename, and samples only inside
 the existing game and age guards. Live evidence for the reflected
 brush resource and its source-path association is still required.
+
+The next grouped game run can correlate the sole neutral PNG in the
+fixture (240 × 480 from its PNG header) with the dimensions of the
+texture actually bound to the foreground brush. The probe records
+texture changes using per-controller sequence numbers and reports the
+widget's render scale alongside its geometry. The Lua fixture verifies
+that a pending texture promoted into the static field keeps the same
+sequence number. The probe emits neither addresses nor media paths.
+This diagnostic does not establish ownership for production stills.

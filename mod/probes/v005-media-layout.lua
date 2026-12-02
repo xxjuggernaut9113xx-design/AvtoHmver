@@ -5,6 +5,7 @@ local mods = assert(source:match('^(.*)/[^/]+/Scripts/[^/]+$'))
 local guard = dofile(mods .. '/FanserviceV005/Scripts/menu_guard.lua')
 local ready, expired, deadline, previous = false, false, nil, nil
 local slate
+local textureSequence, previousResource = {}, {}
 
 local function valid(value)
     local ok, result = pcall(function() return value:IsValid() end)
@@ -49,9 +50,11 @@ local function widget(object)
     if not valid(object) then return 'unavailable' end
     local parent = call(object, 'GetParent')
     local size = call(object, 'GetDesiredSize')
-    return ('%s@%s visibility=%s opacity=%s desiredSize=%sx%s bounds=%s'):format(text(name(object)), text(name(parent)),
+    local scale = field(field(object, 'RenderTransform'), 'Scale')
+    return ('%s@%s visibility=%s opacity=%s desiredSize=%sx%s bounds=%s renderScale=%sx%s'):format(text(name(object)), text(name(parent)),
         text(call(object, 'GetVisibility')), text(call(object, 'GetRenderOpacity')),
-        text(field(size, 'X')), text(field(size, 'Y')), bounds(object))
+        text(field(size, 'X')), text(field(size, 'Y')), bounds(object),
+        text(field(scale, 'X')), text(field(scale, 'Y')))
 end
 
 local function mediaSource(controller)
@@ -61,19 +64,25 @@ local function mediaSource(controller)
     return path:find('/extracted/fanservice-', 1, true) and 'fanservice-video' or 'original-video'
 end
 
-local function presentedTexture(controller)
+local function presentedTexture(label, controller)
     local image = field(controller, 'BoundWidget')
     local brush = field(image, 'Brush')
     local resource = field(brush, 'ResourceObject')
-    if not valid(resource) then return 'unavailable' end
+    if not valid(resource) then previousResource[label] = nil; return 'unavailable' end
     local address = call(resource, 'GetAddress')
     if not address then return 'unavailable' end
     local displayedStatic = address == call(field(controller, 'StaticImageTexture'), 'GetAddress')
     local displayedPending = address == call(field(controller, 'PendingStaticTexture'), 'GetAddress')
-    if displayedStatic and displayedPending then return 'static-and-pending' end
-    if displayedStatic then return 'static' end
-    if displayedPending then return 'pending' end
-    return 'other'
+    if previousResource[label] ~= address then
+        previousResource[label] = address
+        textureSequence[label] = (textureSequence[label] or 0) + 1
+    end
+    local kind = 'other'
+    if displayedStatic and displayedPending then kind = 'static-and-pending'
+    elseif displayedStatic then kind = 'static'
+    elseif displayedPending then kind = 'pending' end
+    return ('%s#%d %sx%s'):format(kind, textureSequence[label],
+        text(call(resource, 'Blueprint_GetSizeX')), text(call(resource, 'Blueprint_GetSizeY')))
 end
 
 local function describe(label, controller)
@@ -81,7 +90,7 @@ local function describe(label, controller)
     local scaleBox = field(controller, 'BoundScaleBox')
     return ('%s: type=%s source=%s presentedTexture=%s mode=%s fill=%s crop=%s backdropFill=%s stretch=%s scale=[%s] foreground=[%s] backdrop=[%s] blur=[%s]')
         :format(label, text(name(call(controller, 'GetClass'))), mediaSource(controller),
-            presentedTexture(controller),
+            presentedTexture(label, controller),
             text(call(controller, 'GetPlaybackMode')),
             text(field(controller, 'CurrentSlotFillMode')), text(field(controller, 'CropModePreference')),
             text(field(controller, 'bEnableSingleLayoutBackdropFill')), text(field(scaleBox, 'Stretch')),
