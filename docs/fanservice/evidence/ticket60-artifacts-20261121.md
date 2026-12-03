@@ -930,6 +930,60 @@ were in the PE/COFF timestamp, debug-directory timestamps, and CodeView
 GUID. The executable code and all bytes outside those fields matched. Use
 the exact hash from each run to identify the binary embedded in its installers.
 
+### GitHub Actions run 46987637499 artifact verification
+
+Verified both non-expired artifact downloads from [run 46987637499](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/46987637499)
+at commit `650071f73dee26ef348b7c83f2153bcf88e4c6ba`. The raw GitHub
+artifact ZIPs matched the byte lengths and SHA-256 digests returned by the
+Actions API and passed per-entry ZIP integrity checks.
+
+- `avtohmver-windows-installers`, artifact `15666089689`, 410,042,313 bytes,
+  SHA-256 `da148eae5361b55877bad6a9ff1f00216a745a8ad61423d36df6f8504d49a493`.
+- `fanservice-server-windows-packages`, artifact `15667319682`, 335,958,766
+  bytes, SHA-256 `7fb3e10de2c6b6c1bc39762d9525c10881e9feb83615f4843961506fd86a4a61`.
+
+The first artifact contained exactly six `0.3.4` installers, one per
+Server, Host, and Viewer scope. Each passed `7z t` and carried the exact
+binary from the separately uploaded artifact for its edition in the same
+run. Both Server installers matched the clean source archive for all 139
+Web files and both PowerShell lifecycle scripts. The six Host runtime
+files and two Viewer DLLs matched the separately uploaded, verified runtime
+artifact. All six installers carried the repository license, and the four
+desktop installers matched the source icon and third-party notices.
+
+The second artifact contained `fanservice-server.zip`,
+`fanservice-server-setup.exe`, and `SHA256SUMS.txt`. Each of the 339 ZIP
+files matched its counterpart extracted from the setup. The contents
+matched the same-run Server binary, all 139 Web files, all six runtime
+files, and the source license, presentation assets, and documentation.
+The archive also contained the two generated launchers and README. Both
+files listed in `SHA256SUMS.txt` matched their listed SHA-256 checksums.
+
+Windows Authenticode reported `NotSigned` for all seven setup files,
+all seven extracted uninstallers, and all three AvtoHmver binaries.
+Among the packaged runtime files, only `d3dcompiler_43.dll` returned
+`Valid`. Its signer was Microsoft Corporation, certificate thumbprint
+`7535269B94C1FEA4A5EF6D808E371DA242F27936`. The other five runtime
+executables and DLLs returned `NotSigned`. ZIP integrity was checked with
+CRC and SHA-256.
+
+SHA-256 for the verified inner packages:
+
+- Server current-user `2f37ebf7196e1ad64acceb8c6dbe5bc2e160b7d6677307526ac0f5ca755d75ea`
+- Server all-users `411a85e7448a3959d3dd0e7c0af53cbe24409d3d38fbaa8c3474bf2c4b89ca2a`
+- Host current-user `69094e1fc752399b24fb24dfe9a36667c38368fdcdab92ac4d3cac5a90f4af60`
+- Host all-users `63988f12c7694109976ffe742eeaa78174d30ac5024c1378067d824eb5e04f22`
+- Viewer current-user `e092c87b215a0221aa740519988939bab53db48314cfa3162d507d6183bb81c6`
+- Viewer all-users `99c2cd27b0854a4080973383421bf03f7b4ea4ea61152a125d6c1f239a87b4f6`
+- Fanservice Server ZIP `143501a9680c87706190638c44fe6f4ab26919ee8bc99688497502aa70f1c43f`
+- Fanservice Server setup `87ff638a9a7bfcef657ef1abd80076aa03031ef5a8a99329d0fa3e3a26ff223a`
+
+The [Windows installers job](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/46987637499/job/143869033598)
+passed both Server lifecycle scopes and the Host/Viewer current-user
+smoke. The workflow overall failed in the separate browser economy
+smoke at `tests/fanservice_economy_smoke.cjs:71`. GitHub skipped the
+release job. No tag or release was published.
+
 The [browser job in run 46977826175](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/46977826175/job/143816606476)
 passed at `d89ddbb9` using the isolated Server and browser fixtures. Its
 log includes the byte-for-byte media archive round trip, the mobile
