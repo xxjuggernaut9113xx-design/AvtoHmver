@@ -984,6 +984,23 @@ smoke. The workflow overall failed in the separate browser economy
 smoke at `tests/fanservice_economy_smoke.cjs:71`. GitHub skipped the
 release job. No tag or release was published.
 
+#### Installed Viewer playback from run 46987637499
+
+The verified current-user Viewer installer installed the exact separately
+uploaded Viewer executable. The Viewer connected through the same
+Windows machine's Tailnet address to the unpacked Server from the same
+run, browsed the disposable library and played a neutral color-bar MP4.
+Pause stopped its position at 5.54 seconds. The +10s action moved the
+paused position to 15.58 seconds, and Resume advanced it to **Finished**
+at 40.08 of 40.08 seconds.
+
+Closing the window left the Viewer process running. The fixture process
+was stopped explicitly so the normal uninstall and cleanup could finish.
+The installer-owned executable and registration were removed. The saved
+fixture Server identity survived uninstall and was verified before fixture
+preferences were removed. The Server stopped. This run verifies playback
+and uninstall data preservation. Normal Viewer process exit remains open.
+
 The [browser job in run 46977826175](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/46977826175/job/143816606476)
 passed at `d89ddbb9` using the isolated Server and browser fixtures. Its
 log includes the byte-for-byte media archive round trip, the mobile
