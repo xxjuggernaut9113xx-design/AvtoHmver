@@ -999,7 +999,18 @@ was stopped explicitly so the normal uninstall and cleanup could finish.
 The installer-owned executable and registration were removed. The saved
 fixture Server identity survived uninstall and was verified before fixture
 preferences were removed. The Server stopped. This run verifies playback
-and uninstall data preservation. Normal Viewer process exit remains open.
+and uninstall data preservation for that installer.
+
+The same installed Viewer reproduced the lingering process when closed
+from Library without opening media. **File → Quit** exited with code 0.
+Only Host loads the keep-running-in-tray preference, so Viewer retained
+the UI's default `true` and the shared close handler hid its window.
+The fix limits that branch to Host. A local Windows Viewer rebuilt with
+`cargo build -p avtohmver-viewer --locked --offline` connected to the same
+fixture. Title-bar Close exited with code 0 from Library and again after a
+four-second remote MP4 reached **Finished**. The fixture Server exited
+after both checks. The rebuilt shutdown fix still needs a CI installer
+replay.
 
 The [browser job in run 46977826175](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/46977826175/job/143816606476)
 passed at `d89ddbb9` using the isolated Server and browser fixtures. Its

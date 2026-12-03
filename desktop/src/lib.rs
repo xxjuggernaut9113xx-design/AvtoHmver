@@ -3740,10 +3740,11 @@ fn run_ui_inner(
     {
         let weak = window.as_weak();
         window.window().on_close_requested(move || {
-            let tray_close = background
-                || weak
-                    .upgrade()
-                    .is_some_and(|window| window.get_settings_tray());
+            let tray_close = local_host
+                && (background
+                    || weak
+                        .upgrade()
+                        .is_some_and(|window| window.get_settings_tray()));
             if tray_close {
                 slint::CloseRequestResponse::HideWindow
             } else {
