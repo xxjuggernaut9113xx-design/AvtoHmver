@@ -77,5 +77,36 @@ function inspect(file){const r=spawnSync('python',['-c',"import hashlib,zipfile,
   await roundTrip.close();
  }
  console.log('Imported cover, manifest and media round-trip byte-for-byte without access to the source library.');
+ const offline=await browser.newPage({viewport:{width:390,height:844}});
+ const offlineErrors=[];offline.on('pageerror',error=>offlineErrors.push(error.message));
+ const localArchive=path.join(output,'phone-local.chpack');
+ const mediaHashes=Object.entries(inspect(localArchive).hashes).filter(([name])=>name.startsWith('media/')).map(([,hash])=>hash);
+ assert.equal(mediaHashes.length,1);
+ await offline.goto(origin+'/fanservice/');
+ await offline.getByText('sample1.png',{exact:true}).waitFor();
+ await offline.waitForFunction(()=>navigator.serviceWorker.controller!==null);
+ await offline.context().setOffline(true);
+ await offline.reload({waitUntil:'domcontentloaded'});
+ await offline.locator('#archive-file').setInputFiles(localArchive);
+ await offline.locator('#archive-import').click();
+ const imported=offline.locator('#packs article').filter({has:offline.getByRole('heading',{name:'Phone-only export · Custom',exact:true})});
+ await imported.getByRole('button',{name:'Enable',exact:true}).click();
+ await imported.getByRole('button',{name:'Disable',exact:true}).waitFor();
+ await offline.getByRole('button',{name:'Play enabled packs',exact:true}).click();
+ await offline.getByText('Ready. Tap Start to enable local playback and audio.',{exact:true}).waitFor();
+ await offline.getByRole('button',{name:'Start',exact:true}).click();
+ await offline.waitForFunction(()=>{
+  const image=document.querySelector('#image');
+  return document.body.dataset.sessionState==='playing'&&image.src.startsWith('blob:')&&image.complete&&image.naturalWidth>0;
+ });
+ const actualHash=await offline.locator('#image').evaluate(async image=>{
+  const bytes=await(await fetch(image.src)).arrayBuffer();
+  const digest=await crypto.subtle.digest('SHA-256',bytes);
+  return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+ });
+ assert.equal(actualHash,mediaHashes[0],'offline gameplay renders the exact imported archive bytes');
+ assert.deepEqual(offlineErrors,[]);
+ await offline.close();
+ console.log('The cached Web app imported a free .chpack with the network disabled, enabled it, and rendered its exact image bytes in gameplay.');
  await browser.close();
 })().catch(error=>{console.error(error);process.exitCode=1;}).finally(async()=>{if(browser)await browser.close();});
