@@ -67,15 +67,29 @@ async function activate(page,button){await button.click();}
   await setFixtureSuccufrenzy(page,library,false);
   await page.goto(origin+'/fanservice/play.html?library='+encodeURIComponent(library));
   await page.getByText('Ready. Tap Start to enable local playback and audio.').waitFor();
+  await page.clock.install();
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1000));
   await page.locator('#objective').selectOption('5');await page.locator('#objective-target').fill('2');await page.getByRole('button',{name:'Start',exact:true}).click();
-  await page.getByRole('button',{name:'Hold to record tribute',exact:true}).press('Enter',{delay:1100});assert.equal(await page.evaluate(()=>state.milkingCount),1);assert.equal(await page.evaluate(()=>finished),false);
-  await page.getByRole('button',{name:'Hold to record tribute',exact:true}).press('Enter',{delay:1100});await page.waitForFunction(()=>finished);
+  await page.clock.runFor(50);
+  const tribute=page.getByRole('button',{name:'Hold to record tribute',exact:true});
+  for(let count=1;count<=2;count++){
+   assert.equal(await tribute.isEnabled(),true);
+   await tribute.focus();await page.keyboard.down('Enter');
+   try{
+    assert.equal(await page.evaluate(()=>finishHold?.input),'Enter');
+    await page.clock.runFor(999);
+    assert.equal(await page.evaluate(()=>state.milkingCount),count-1);
+    await page.clock.runFor(1);
+    assert.equal(await page.evaluate(()=>state.milkingCount),count);
+   }finally{await page.keyboard.up('Enter');}
+   if(count===1)assert.equal(await page.evaluate(()=>finished),false);
+  }
+  await page.clock.resume();await page.waitForFunction(()=>finished);
   assert.equal(await page.evaluate(()=>state.milkingCount),2);assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem(profileKey)).progression.sessions),3);assert.deepEqual(errors,[]);
   await setFixtureSuccufrenzy(page,library,false);
   await page.goto(origin+'/fanservice/play.html?library='+encodeURIComponent(library));await page.getByText('Ready. Tap Start to enable local playback and audio.').waitFor();
   await page.locator('#objective').selectOption('3');await page.locator('#objective-target').fill('5');
   await page.evaluate(()=>{run.config.seed=7331;});
-  await page.clock.install();
   await page.getByRole('button',{name:'Start',exact:true}).click();
   const edgeButton=page.getByRole('button',{name:'Edge / E',exact:true});await activate(page,edgeButton);assert.equal(await page.evaluate(()=>state.edges),1);
   const continueButton=page.getByRole('button',{name:'Continue / G',exact:true});
