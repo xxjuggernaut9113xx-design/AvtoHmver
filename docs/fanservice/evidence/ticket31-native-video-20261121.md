@@ -1011,3 +1011,12 @@ Lua fixture held the initial menu open beyond five minutes, confirmed
 the gameplay-only window still expired as intended, then verified that
 a second round started recording again with fresh texture numbering.
 The newer probe still needs an original-game run.
+
+The next isolated run will trace every decoder media ID and both
+numbered and unnumbered opens. The tracer records GET and HEAD
+requests, start and completion times, and finished or interrupted
+responses. It labels relay leases with local sequence numbers and
+omits their URL tokens. A loopback fixture verified that it captures
+an unexpected media ID and distinguishes a retired lease's rejection
+from a fresh lease serving a snapshot. A live trace with that wider
+coverage remains pending.
