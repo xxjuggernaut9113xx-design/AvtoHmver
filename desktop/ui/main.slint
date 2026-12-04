@@ -518,7 +518,7 @@ export component AvtoHmverNativeWindow inherits Window {
                         clicked => { root.close-stage(); root.workspace = index; root.stage-open = false; root.menu-open = ""; }
                     }
                     Button { text: "Settings"; clicked => { root.menu-open = ""; root.open-settings(); } }
-                    Button { text: "+ Add source"; primary: true; clicked => { root.workspace = 2; } }
+                    if root.local-host: Button { text: "+ Add source"; primary: true; clicked => { root.workspace = 2; } }
                     Text { text: "SOURCE HIERARCHY"; font-size: 11px; font-weight: 700; color: root.theme-muted; }
                     ScrollView { vertical-stretch: 1;
                         VerticalBox { spacing: 2px;
@@ -869,7 +869,7 @@ export component AvtoHmverNativeWindow inherits Window {
                     }
                 }
                 if root.menu-open == "file": VerticalBox { spacing: 2px;
-                    Button { text: "Add source…"; clicked => { root.menu-open = ""; root.workspace = 2; } }
+                    if root.local-host: Button { text: "Add source…"; clicked => { root.menu-open = ""; root.workspace = 2; } }
                     if root.local-host: Button { text: "Import folder…"; clicked => { root.menu-open = ""; root.import-folder(); } }
                     if root.local-host: Button { text: "Import source list…"; clicked => { root.menu-open = ""; root.import-sources(); } }
                     if root.local-host: Button { text: "Export source list"; clicked => { root.menu-open = ""; root.export-sources(); } }
