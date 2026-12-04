@@ -1020,3 +1020,13 @@ omits their URL tokens. A loopback fixture verified that it captures
 an unexpected media ID and distinguishes a retired lease's rejection
 from a fresh lease serving a snapshot. A live trace with that wider
 coverage remains pending.
+
+### Ignore old decoder waits after playback advances
+
+A relay regression kept a range on decoder open 1 pending while open 2
+received live bytes. Before the change, the pending older range continued
+to signal “Waiting for Server video.” The relay now counts waits for the
+current or a newer open. The regression verifies that a later range on
+the current open can still show the warning, and both authorized ranges
+can finish. All 119 native companion tests passed. The game HUD has not
+yet been rechecked with this change.

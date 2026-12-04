@@ -148,7 +148,9 @@ export class NativeVideoRelay {
     return {urls, revoke: lease.revoke, get revoked() { return lease.revoked; },
       isWaitingForServer: () => {
         const now = performance.now();
-        return !lease.revoked && [...lease.upstreamWaits.values()].some(start => now - start >= this.#waitNoticeMs);
+        const current = lease.lastServedSequence ?? 0;
+        return !lease.revoked && [...lease.upstreamWaits.values()].some(({started, sequence}) =>
+          sequence >= current && now - started >= this.#waitNoticeMs);
       },
       isUsingSnapshot: () => !lease.revoked && lease.lastServedSource === 'offline',
       hasRecentlyReconnected: () => !lease.revoked && performance.now() < lease.reconnectedUntil,
@@ -218,8 +220,11 @@ export class NativeVideoRelay {
     const {signal} = controller;
     let timer;
     const setWaiting = waiting => {
-      if (waiting && request.method === 'GET' && !signal.aborted) lease.upstreamWaits.set(controller, performance.now());
-      else lease.upstreamWaits.delete(controller);
+      if (waiting && request.method === 'GET' && !signal.aborted) {
+        lease.upstreamWaits.set(controller, {started: performance.now(), sequence: openSequence ?? 0});
+      } else {
+        lease.upstreamWaits.delete(controller);
+      }
     };
     const release = () => {
       clearTimeout(timer);

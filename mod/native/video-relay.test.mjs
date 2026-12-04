@@ -233,6 +233,43 @@ test('pins an offline snapshot for one open and retries live on the next open', 
   assert.equal(calls, 2);
 });
 
+test('a stalled range on an older decoder open no longer controls the waiting notice', async t => {
+  const firstRange = Promise.withResolvers();
+  const resumedRange = Promise.withResolvers();
+  const ranges = new Map([
+    ['bytes=0-3', firstRange],
+    ['bytes=4-7', resumedRange],
+  ]);
+  const origin = await upstream(t, (req, res) => {
+    const finish = () => res.writeHead(200, {[VIDEO_LIBRARY_HEADER]: libraryId}).end('live');
+    const blocked = ranges.get(req.headers.range);
+    if (blocked) blocked.resolve(finish);
+    else finish();
+  });
+  const {url, isWaitingForServer} = await setup(t, {waitNoticeMs: 0}, origin);
+  const older = fetch(url + '/open/1', {headers: {range: 'bytes=0-3'}});
+  const finishOlder = await firstRange.promise;
+  try {
+    assert.equal(isWaitingForServer(), true);
+    const next = await fetch(url + '/open/2');
+    assert.equal(await next.text(), 'live');
+    assert.equal(isWaitingForServer(), false);
+
+    const sameOpen = fetch(url + '/open/2', {headers: {range: 'bytes=4-7'}});
+    const finishCurrent = await resumedRange.promise;
+    try {
+      assert.equal(isWaitingForServer(), true);
+    } finally {
+      finishCurrent();
+      assert.equal(await (await sameOpen).text(), 'live');
+    }
+    assert.equal(isWaitingForServer(), false);
+  } finally {
+    finishOlder();
+    assert.equal(await (await older).text(), 'live');
+  }
+});
+
 test('a disconnected live open stops probing and only a fresh open can change its source', {timeout: 3000}, async t => {
   let reachable = true;
   let attempts = 0;
