@@ -45,6 +45,7 @@ test('native layout sampling waits for the age gate and distinguishes foreground
     sample()
     assert(#records == 0, 'age gate was bypassed')
     allowed = true
+    now = 500
     sample()
     assert(#records == 0, 'menu was sampled as gameplay')
     hudVisible = true
@@ -98,10 +99,19 @@ test('native layout sampling waits for the age gate and distinguishes foreground
     assert(records[7]:find('presentedTexture=unavailable', 1, true))
     assert(records[7]:find('slots=[1 visibility=4 texture=static#1 1280x720 sharesBackdrop=true', 1, true))
     assert(records[7]:find('2 visibility=? texture=other#1 320x480 sharesBackdrop=false', 1, true))
-    now = 302
+    now = 801
     foreground.bEnableSingleLayoutBackdropFill = false
     sample()
     assert(#records == 7, 'probe ran past its sample window')
+    hudVisible = false
+    sample()
+    assert(#records == 7, 'probe sampled between rounds')
+    hudVisible = true
+    now = 1000
+    sample()
+    assert(#records == 8, 'probe did not resume in the next round')
+    assert(records[8]:find('backdropFill=false', 1, true))
+    assert(records[8]:find('texture=static#1 1280x720 sharesBackdrop=true', 1, true))
   `;
   const status = lauxlib.luaL_dostring(state, to_luastring(script));
   const message = status === lua.LUA_OK ? '' : to_jsstring(lua.lua_tostring(state, -1));

@@ -1001,3 +1001,13 @@ one snapshot with zero active pins. Local trace
 `.test-tmp/ticket33-batch-749b6cb730854f378e32223f7d5551de/requests.jsonl`
 SHA-256 is
 `67f0157b14108ba00414135674e13904d2f54bb9f218a8885b389422dd9632fd`.
+
+The grouped run also exposed a probe limit. The original five-minute
+window started at the first menu and expired before the later image
+round. The read-only probe now starts a fresh five-minute window when
+the gameplay HUD opens, clears texture identity observations when it
+closes, and samples subsequent rounds in the same game process. The
+Lua fixture held the initial menu open beyond five minutes, confirmed
+the gameplay-only window still expired as intended, then verified that
+a second round started recording again with fresh texture numbering.
+The newer probe still needs an original-game run.

@@ -3,7 +3,7 @@
 local source = debug.getinfo(1, 'S').source:sub(2):gsub('\\', '/')
 local mods = assert(source:match('^(.*)/[^/]+/Scripts/[^/]+$'))
 local guard = dofile(mods .. '/FanserviceV005/Scripts/menu_guard.lua')
-local ready, expired, deadline, previous = false, false, nil, nil
+local ready, deadline, previous = false, nil, nil
 local slate
 local textureSequence, previousResource = {}, {}
 
@@ -123,17 +123,23 @@ local function describe(label, controller)
 end
 
 LoopInGameThreadWithDelay(500, function()
-    if expired then return end
     if not ready then
         ready = guard.evaluate(FindFirstOf('MainMenu_C')) == true
         if not ready then return end
-        deadline = os.time() + 300
     end
-    if os.time() > deadline then expired = true; return end
     local manager = FindFirstOf('BP_GlobalManager_C')
-    if not valid(manager) then return end
-    local hud = field(manager, 'UIManager')
-    if call(hud, 'IsInViewport') ~= true then return end
+    local hud = valid(manager) and field(manager, 'UIManager')
+    if call(hud, 'IsInViewport') ~= true then
+        if deadline then
+            deadline, previous = nil, nil
+            textureSequence, previousResource = {}, {}
+        end
+        return
+    end
+    -- A later round may begin long after the initial menu cleared the age guard.
+    local now = os.time()
+    deadline = deadline or now + 300
+    if now > deadline then return end
     if not valid(slate) then slate = StaticFindObject('/Script/UMG.Default__SlateBlueprintLibrary') end
     local record = 'HUD bounds=' .. bounds(hud) .. '\n'
         .. describe('foreground', field(manager, 'MediaPlaybackManager')) .. '\n'
