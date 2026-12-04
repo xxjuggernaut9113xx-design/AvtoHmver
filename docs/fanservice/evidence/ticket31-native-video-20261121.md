@@ -1050,3 +1050,12 @@ cannot publish a command. The 123 native companion tests passed,
 including connection failure during Server resolution and during
 the decoder preflight request. Offline entry through the original
 game's Server-hosted panel still needs a live check.
+
+The isolated Windows installer replay upgraded the exact CI source at
+`06d904aa` to the local Git archive at `c6f47242`. Only `Native/host.mjs`
+and `Native/video-relay.mjs` changed among the 20 owned files. All 20
+were removed normally, and all 11 protected files retained their hashes.
+Two local builds of the new source ZIP matched SHA-256
+`82906a803e92e0f639df30a846d391f47d4c7e7e508b43d383fd005604a4a1b8`.
+The game stayed closed for this check. The lifecycle report is in
+`.test-tmp/ticket33-mod-lifecycle-c6f47242/lifecycle.json`.
