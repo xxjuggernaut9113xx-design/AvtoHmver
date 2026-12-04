@@ -1220,6 +1220,28 @@ Microsoft signature. The verified digests and signature results are
 retained in the local `verified-windows-package-report.json`. The
 release job was skipped.
 
+#### Expanded contents and Authenticode replay for run 47259869846
+
+The checks were replayed against the same GitHub ZIPs using the exact
+run revision. All six edition installers had the expected top-level
+files and directories. Host and Viewer icons and third-party notices
+matched the checked-in sources. Both Server scopes carried the same
+source-exact registration script at the installed and NSIS upgrade paths.
+The 139 Web files and 339 Fanservice supplemental ZIP members matched
+again.
+
+Authenticode covered 55 packaged EXE and DLL entries with 25 distinct
+SHA-256 hashes. It reported `NotSigned` for 50 entries, including all
+seven setups, edition executables, uninstallers, and extracted NSIS
+plugin DLLs. All five `Valid` entries were byte-identical copies of
+Microsoft's `d3dcompiler_43.dll`, SHA-256
+`4b074a3976399dc735484f5d43d04b519b7bdee8ac719d9ab8ed6bd4e6be0345`.
+The report includes per-file hashes, signature status, signer and
+thumbprint at
+`E:/avtohmver-build/ticket60-ci-47259869846/verifier-replay-report.json`
+with SHA-256
+`201911ec51e1c4d9b51dd1d12ebb0c13ca8e0c0a2a5c4966569794efb7ababcc`.
+
 ## Current Windows mod source and installer replay
 
 [Run 47299907922](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/47299907922)
