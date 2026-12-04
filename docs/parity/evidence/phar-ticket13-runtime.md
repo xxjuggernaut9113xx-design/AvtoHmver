@@ -40,6 +40,20 @@ Server exited, and the disposable settings and data were removed.
 This verifies failure reporting. Labeled and neutral clip accuracy
 still needs representative ground truth across all 17 classes.
 
+On December 4, the unmodified Server binary and Web assets extracted
+from the current-user installer in
+[run 47192663339](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/47192663339)
+passed the failure check together. The test Server started with P-HAR
+disabled, then used the local admin API to opt in and staged a stale
+ready marker in its disposable library. The API returned `phase=failed`
+and `ready=false`. In headless Edge, Settings → Local Admin displayed
+the missing-managed-interpreter message instead of the stale success
+text and left Repair available. Clicking Self-test through that panel
+reported the missing RGB checkpoint and the instruction to run Repair.
+The browser and fixture Server closed and the disposable profile was
+removed. This check verifies the shipped failure UI. Successful
+inference remains covered by the separate runtime runs below.
+
 ## Official checkpoint and offline admin controls
 
 At `eab9446b`, all 11 `phar::tests` passed on Windows, including the
