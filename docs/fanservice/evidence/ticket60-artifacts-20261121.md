@@ -1100,3 +1100,50 @@ byte range, and denied a Host-only source write with HTTP 403 even when
 the request supplied a loopback forwarded address. Both listeners closed
 after the check. This verifies the intended backend for a temporary
 HTTPS route.
+
+### Installed Host timed session from run 46987637499
+
+The current-user Host 0.3.4 installer from commit `650071f7` had SHA-256
+`69094e1fc752399b24fb24dfe9a36667c38368fdcdab92ac4d3cac5a90f4af60`.
+The installed executable matched the same-run Host binary
+`b5c21763a87176a41ff0af364f94ac5d099ae6be7dbd7b99fd23d944f87dafea`.
+
+With a disposable copy of the library and preferences, the installed Host
+ran a 60-second Progressive session with rating-matched media enabled. It
+showed `Distinct still.png` in the session and reached
+`Completed · cooldown (9s) · 84 BPM · 01:00 active` without using End.
+The fixture database gained one `interactive_sessions` row with
+`duration_s=60`, `item_count=10`, `ended_state=completed`, and plan
+`native-session-v1`. This run established automatic completion. The
+separately documented pause/resume check used an earlier artifact.
+
+File → Quit closed the Host window and process. The launcher returned an
+empty child exit-code field, so the Host exit code was unverified. The
+uninstaller succeeded, removed the installed executable and registry
+entry, and the pre-existing Start menu shortcut was restored with an
+identical SHA-256.
+
+### Installed Viewer shutdown fix from run 47192663339
+
+[Run 47192663339](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/47192663339)
+passed at `00738bdaaace99698d0aa6e5fbb2e6d59ea91460`. Both Windows and
+Ubuntu validation, dependency security, the Fanservice browser suite,
+the platform builds, and the Windows installer job passed. The Windows
+job passed the stock Server lifecycle and preservation checks, the
+all-users service lifecycle, and the package upgrade and removal checks.
+GitHub skipped the release job.
+
+The current-user Viewer installer had SHA-256
+`36c627b60923801bc0fab3d46d00abe1a9e7bd17c3f9d7189f22c4de25ef1173`.
+The installed executable matched the standalone Viewer from that run
+(`14e493142c7af1a8cde2bb2450ff3886f110c7c55858cf404181171d7564d032`).
+Windows Authenticode reported `NotSigned` for both.
+
+Using the same PC's Tailnet IP, the installed Viewer connected to the
+verified disposable `650071f7` Server fixture. The selected neutral MP4
+rendered, paused at about 10.42 of 40.08 seconds, advanced to 20.42 seconds
+with +10s while still paused, resumed, and reached Finished. Clicking the
+title-bar Close button from the completed Player stopped the Viewer with
+exit code 0. Uninstall removed the executable and registration while
+retaining the saved fixture Server identity. The fixture-only preferences
+were then removed and the fixture Server process and listener closed.
