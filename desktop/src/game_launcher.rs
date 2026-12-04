@@ -518,6 +518,15 @@ fn verify_async(
 
 pub fn run() -> Result<(), Box<dyn std::error::Error>> {
     let path = registry_path()?;
+    // The standalone Launcher has no accelerated media surface. The default
+    // Windows renderer can leave its window blank even when controls are active.
+    #[cfg(windows)]
+    if std::env::var_os("SLINT_BACKEND").is_none() {
+        slint::BackendSelector::new()
+            .backend_name("winit".into())
+            .renderer_name("software".into())
+            .select()?;
+    }
     let ui = GameLauncher::new()?;
     let state = std::rc::Rc::new(std::cell::RefCell::new(None::<Resolution>));
     let timer = std::rc::Rc::new(slint::Timer::default());
