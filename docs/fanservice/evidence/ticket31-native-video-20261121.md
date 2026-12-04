@@ -1070,3 +1070,16 @@ Two local builds of the new source ZIP matched SHA-256
 `82906a803e92e0f639df30a846d391f47d4c7e7e508b43d383fd005604a4a1b8`.
 The game stayed closed for this check. The lifecycle report is in
 `.test-tmp/ticket33-mod-lifecycle-c6f47242/lifecycle.json`.
+
+The follow-up archive at `fd1a0a4d` repeated the Windows installer
+lifecycle. Only the three owned scripts for the menu, bridge and
+controls changed. Normal removal cleared all 20 owned files without
+changing any of the 11 protected files. Two source archives matched
+SHA-256 `5a81026166eb3ee6c534b0b0c52bee0811bb6d165446560c9c0db39a5c1e9779`.
+The same archive is staged in the separate original-game fixture. All
+20 installed files matched the ownership manifest, and the pack files
+and layout probe kept their hashes. With the game closed, the batch
+preflight verified the standalone Server from run `47299907922`,
+the same library before and after restart, and its downloaded snapshot.
+The launcher can stop Server before opening the game and reconnect it
+within the same session. Live menu and playback verification remain.
