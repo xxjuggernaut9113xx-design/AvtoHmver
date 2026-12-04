@@ -43,6 +43,7 @@ pub struct ServerStatus {
     bound_addresses: RwLock<BTreeSet<SocketAddr>>,
     extra_listeners: Mutex<HashMap<ExtraListenerKey, CancellationToken>>,
     start_lock: tokio::sync::Mutex<()>,
+    startup_error: Mutex<Option<String>>,
     /// Cancels the primary listener set. The loopback socket and the LAN
     /// wildcard share one port, so enabling/disabling LAN swaps the primary
     /// instead of binding the port twice (the second bind fails on Windows
@@ -63,6 +64,7 @@ impl ServerStatus {
             bound_addresses: RwLock::new(BTreeSet::new()),
             extra_listeners: Mutex::new(HashMap::new()),
             start_lock: tokio::sync::Mutex::new(()),
+            startup_error: Mutex::new(None),
             primary: Mutex::new(None),
             primary_lan: AtomicBool::new(false),
             refresher_spawned: AtomicBool::new(false),
@@ -199,7 +201,11 @@ async fn start_primary(state: &AppState, requested_port: u16) -> Result<u16> {
     // only one of the two ever owns the port.
     let lan = state.settings.read().await.lan_access_enabled;
     let token = CancellationToken::new();
-    let port = spawn_primary_set(state, requested_port, lan, &token).await?;
+    let result = spawn_primary_set(state, requested_port, lan, &token).await;
+    if let Ok(mut startup_error) = state.remote_server.startup_error.lock() {
+        *startup_error = result.as_ref().err().map(ToString::to_string);
+    }
+    let port = result?;
     state.remote_server.set_port(port);
     state.remote_server.set_primary(token, lan);
 
@@ -512,6 +518,8 @@ pub struct RemoteAccessInfo {
     pub tailscale_urls: Vec<String>,
     pub magicdns_hostname: Option<String>,
     pub access_scope: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub startup_error: Option<String>,
 }
 
 #[derive(Default)]
@@ -570,6 +578,12 @@ pub async fn remote_access_info(state: &AppState) -> RemoteAccessInfo {
 
     RemoteAccessInfo {
         running,
+        startup_error: state
+            .remote_server
+            .startup_error
+            .lock()
+            .ok()
+            .and_then(|error| error.clone()),
         server: if running { "Running" } else { "Stopped" },
         port,
         bound_addresses: bound
@@ -715,6 +729,31 @@ mod tests {
             url_for("fd7a:115c:a1e0::123".parse().unwrap(), 42168),
             "http://[fd7a:115c:a1e0::123]:42168"
         );
+    }
+
+    #[tokio::test]
+    async fn reports_startup_failure_and_clears_it_after_retry() {
+        let root = tempfile::tempdir().unwrap();
+        let state = crate::test_support::state(root.path());
+        let occupied = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        let port = occupied.local_addr().unwrap().port();
+
+        assert!(start_http_server_on(&state, port).await.is_err());
+        let info = remote_access_info(&state).await;
+        assert!(!info.running);
+        let error = info.startup_error.unwrap();
+        assert!(error.contains(&format!("127.0.0.1:{port}")));
+        assert!(error.contains("choose a different Server port"));
+
+        drop(occupied);
+        assert_eq!(start_http_server_on(&state, port).await.unwrap(), port);
+        let info = remote_access_info(&state).await;
+        assert!(info.running);
+        assert!(info.startup_error.is_none());
+
+        state.shutdown.cancel();
+        state.server_tasks.close();
+        state.server_tasks.wait().await;
     }
 
     #[tokio::test]

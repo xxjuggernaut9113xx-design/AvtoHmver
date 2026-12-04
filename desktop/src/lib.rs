@@ -2987,7 +2987,11 @@ fn manage_text(snapshot: &ManageSnapshot) -> String {
         stats["sources_downloading"], stats["sources_error"],
         storage_total(storage).map(|bytes| format!("{bytes} bytes")).unwrap_or_else(|| "Unknown".into()),
         providers,
-        snapshot.remote_access["status"].as_str().unwrap_or("unavailable"),
+        snapshot.remote_access["startup_error"]
+            .as_str()
+            .or_else(|| snapshot.remote_access["server"].as_str())
+            .or_else(|| snapshot.remote_access["status"].as_str())
+            .unwrap_or("unavailable"),
         snapshot.log_location,
     )
 }
@@ -3121,8 +3125,12 @@ fn selected_backup_index(ids: &[String], previous: Option<&str>) -> usize {
 /// native settings dialog.
 fn remote_access_summary(remote_access: &serde_json::Value) -> String {
     if !remote_access["running"].as_bool().unwrap_or(false) {
-        return "Remote access is not running. Launch with --serve (or --background) to enable it."
-            .to_string();
+        if let Some(error) = remote_access["startup_error"].as_str() {
+            return format!(
+                "Remote access could not start. Local library access is available. {error}"
+            );
+        }
+        return "Remote access is not running.".to_string();
     }
     let port = remote_access["port"].as_u64().unwrap_or(0);
     let urls = |key: &str| {
@@ -8345,6 +8353,21 @@ fn run_ui_inner(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reports_startup_failure_in_remote_access_settings() {
+        let diagnostics = serde_json::json!({
+            "running": false,
+            "startup_error": "Port 42168 is in use.",
+        });
+        let message = remote_access_summary(&diagnostics);
+        assert!(message.contains("Port 42168 is in use."));
+        assert!(message.contains("Local library access is available."));
+        assert_eq!(
+            remote_access_summary(&serde_json::json!({"running": false})),
+            "Remote access is not running."
+        );
+    }
 
     #[test]
     fn native_instructor_controls_and_snapshot_render_without_browser() {
