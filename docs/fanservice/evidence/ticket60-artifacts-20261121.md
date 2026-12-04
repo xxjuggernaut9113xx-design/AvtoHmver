@@ -1307,3 +1307,33 @@ retained the same five media IDs throughout. No page errors were
 reported. The browser, Server and temporary library were cleaned up.
 This verifies the offline desktop browser path with committed Web
 assets alongside the Actions Server executable.
+
+### Windows installers from run 47299907922
+
+The [installer job](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/47299907922/job/144940053821)
+passed at `06d904aa4a819b53aa5a86e657bc5919b3d81f05`. It exercised
+install, in-place upgrade and removal for both Server scopes and for
+current-user Host and Viewer. Server's task and service checks covered
+registration and listener lifecycle. The tests preserved the fixtures'
+data sentinels and the Viewer's saved Host profile. All workflow jobs
+passed apart from the tag-only release job, which was skipped.
+
+Both raw ZIPs matched GitHub's byte counts and SHA-256 digests and passed
+ZIP CRC verification. Artifact `15824994615` contained all six edition
+setups and had SHA-256
+`76ff9e5ade42ea49060bc4ab2673fbb7e9ffe5216e7c2978d635ba51547fec90`.
+Artifact `15824889729` contained the Fanservice Server setup, standalone
+ZIP and checksum manifest and had SHA-256
+`c0635f6e2bcfe3aceed49dd13106349d62bb7d987391e98a4ded99b51e381374`.
+Each edition matched its independently uploaded executable and the
+expected tools, licenses and scripts. The 139 packaged Web files
+matched the exact Git revision. The supplemental installer matched all
+339 files in its checksum-verified standalone ZIP.
+
+Authenticode reported `NotSigned` for 50 of the 55 inspected EXE and DLL
+entries, including all setups and first-party executables. The five
+`Valid` entries were byte-identical copies of Microsoft's
+`d3dcompiler_43.dll`. The archived job log, ZIPs and per-file checksum
+and signature report are under `.test-tmp/ticket60-ci-47299907922-windows/`.
+The report SHA-256 is
+`bb7e71fae1b72e28a0426e7f6a18a9f7b6ca12b2ad74c0335b82e0115116dd32`.
