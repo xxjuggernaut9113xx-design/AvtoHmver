@@ -83,6 +83,8 @@
       "original_unlocks_enable_disable": true,
       "delivered_music_original_playlist": true,
       "native_video_promotion": true,
+      "independent_fanservice_menu_panel": true,
+      "native_video_saved_fallback_and_reconnect": true,
       "owned_cache_uninstall_saves_unchanged": true
     },
     "transport_checkpoint": {
@@ -91,9 +93,9 @@
       "evidence": "docs/fanservice/NATIVE_MEDIA_V005_20261029.md"
     },
     "blockers": [
-      "Native Import click opens the developer access page in this public build.",
-      "A direct isolated widget construction probe crashed; embedding is not supported yet.",
-      "Automatic approval review rejected the next isolated-game probe with 'blocked by policy'; no more specific reason was supplied."
+      "The independent Fanservice panel opens in this build. Original Import remains subject to the game's own entitlement check.",
+      "A prepared video session used a saved copy during an outage and returned to live playback. Starting a round from Saved videos while offline, image transitions, and fallback to a disabled default original pack still require in-game verification.",
+      "Full original-game regression and uninstall acceptance are pending."
     ]
   }],
   "loader_probe": {
