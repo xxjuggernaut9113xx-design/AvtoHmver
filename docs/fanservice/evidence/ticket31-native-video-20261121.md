@@ -959,3 +959,45 @@ and repeat the offline check for the portrait still, correlating the
 layout probe with the slot-publication log. The neutral test pack can
 exercise ordinary original import. The genuine original gameplay pack
 and its default fallback identity remain unavailable.
+
+### December 4 installed outage, reconnect and image results
+
+The grouped run used the pinned v0.05.1 fixture and the staged relay
+above. Original Unlocks enabled the two-video fixture and disabled the
+still pack. The in-game Fanservice panel prepared the saved video pack
+for the next round. In Classic Easy, moving neutral video occupied the
+center with the animated original background visible on both sides.
+
+The Server stopped at 03:24:57.840 UTC. The running session showed
+“Playing saved snapshot” over both neutral videos, with the original
+background still visible. The trace recorded twelve saved HTTP 206
+responses on prepared IDs 111 and 112. The same Server library answered
+again at 03:25:35.302. The first traced fresh live open returned HTTP 206
+at 03:25:41.059. At 28 of 100 strokes, the original game visibly rendered
+“Server video restored.” At 30 of 100 the notice was gone and the video
+was still advancing. The tracer matched only IDs 111 and 112 and started
+recording decoder opens during the outage. It cannot establish the
+absence of other IDs on its own.
+
+The Server stopped again at 03:26:50.965. The same game process then
+started a round with only the extracted 240 × 480 PNG enabled. The
+engine logged slot publications and the neutral still rendered without
+the Server. Single layout continued to cover the game background with
+a blurred copy. Cycling the built-in layouts showed two, three and six
+foreground panels, all covering the original background, before
+returning to the blurred single layout.
+
+Finally both visible packs were disabled in original Unlocks while the
+Server remained offline. The original game reported zero media for
+every gameplay pool. Continuing showed a white foreground placeholder
+with the animated original background around it. This establishes the
+empty fallback result for this fixture. A playable genuine original
+pack is still needed to verify and fix the session-scoped default
+fallback. The still background layout also remains open.
+
+The game exited through its own menu. The helper and both Server
+processes closed, the listener was gone, and the saved profile retained
+one snapshot with zero active pins. Local trace
+`.test-tmp/ticket33-batch-749b6cb730854f378e32223f7d5551de/requests.jsonl`
+SHA-256 is
+`67f0157b14108ba00414135674e13904d2f54bb9f218a8885b389422dd9632fd`.

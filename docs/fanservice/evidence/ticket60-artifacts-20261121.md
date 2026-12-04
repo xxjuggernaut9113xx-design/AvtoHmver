@@ -1147,3 +1147,17 @@ title-bar Close button from the completed Player stopped the Viewer with
 exit code 0. Uninstall removed the executable and registration while
 retaining the saved fixture Server identity. The fixture-only preferences
 were then removed and the fixture Server process and listener closed.
+
+### Windows mod source artifact on non-release runs
+
+Commit `9a94b60f` stages and uploads the licensed Windows mod source
+archive and SHA-256 checksum on ordinary CI runs. The tagged release
+job downloads that artifact from its own run. Running the workflow's
+Bash packaging step locally at that commit produced
+`fanservice-windows-mod-source-9a94b60f.zip`, SHA-256
+`e91179d5da4fabf977dc8b534ab1413546dbf16b91abfbd517973f7173bf3379`.
+The checksum matched and the archive's 131 entries passed ZIP CRC
+verification. The archive held the license and the tracked `mod/`
+tree, including the v0.05 installer source. All nine packaging contract
+tests and all 28 v0.05 installer tests passed. The new job has local
+packaging evidence. Its GitHub upload remains unverified.
