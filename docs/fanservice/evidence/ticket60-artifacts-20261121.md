@@ -1286,3 +1286,24 @@ Browser diagnostics artifact `15824860766` was downloaded as the raw
 the GitHub SHA-256 `754d6f7346028735c00530e4eb4ca6aa354fc210af0acf650e071f7723427dc3`.
 The retained run log and original ZIP are under
 `E:/avtohmver-build/ticket60-ci-47299907922/`.
+
+### Full Classic session after the Server stopped
+
+On Windows, the standalone Server from the same run (artifact
+`15823827844`) served the 139 Web files extracted from the exact Git
+revision. The Server executable SHA-256 was
+`7136f0ec48a1b14df2abced3710169220365f1a26aba10ed35b3722555098db2`.
+The artifact ZIP matched GitHub's size and SHA-256 and passed ZIP CRC
+verification. The executable reported `NotSigned` in Authenticode.
+
+Using a fresh Edge context and disposable library, Download snapshot
+saved all five neutral videos. The service worker cached the player.
+The owned Server stopped and its port closed. A new tab then reopened
+Fanservice through the service worker, used Play saved snapshot, and
+decoded and advanced a video from the saved bytes. A Classic session
+ran for 162.44 seconds to its 100-stroke objective. Holding Finish
+recorded one completed session and one win, cleared the checkpoint and
+retained the same five media IDs throughout. No page errors were
+reported. The browser, Server and temporary library were cleaned up.
+This verifies the offline desktop browser path with committed Web
+assets alongside the Actions Server executable.
