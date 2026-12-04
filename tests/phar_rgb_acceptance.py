@@ -8,7 +8,8 @@ private --labeled-manifest JSON array of {"video": "relative/or/absolute/path",
 the first 14 seconds. Run --check-manifest first to verify all required labels,
 readable files, and distinct bytes without loading the model. Labeled reports
 use clip hashes in place of file paths. Labeled evaluation exits unsuccessfully
-if any class lacks a correct top-1 prediction or no neutral windows were decoded.
+if any class lacks a correct top-1 prediction, any position lacks a qualifying
+pair, no neutral pair was evaluated, or a neutral clip qualifies for a position.
 """
 import argparse
 import contextlib
@@ -16,10 +17,17 @@ import hashlib
 import importlib.metadata
 import importlib.util
 import json
+import math
 from pathlib import Path
+import struct
 import sys
 import time
 import traceback
+
+
+POSITION_LABELS = ("doggy", "the-snake", "anal", "missionary", "cowgirl", "scoop-up", "69")
+# The worker emits binary32 probabilities and Rust compares them as f32.
+POSITION_SCORE_MIN = struct.unpack("<f", struct.pack("<f", 0.70))[0]
 
 
 def sha256(path):
@@ -69,27 +77,57 @@ def check_manifest(clips, labels):
     return counts
 
 
+def adjacent_windows(first, second):
+    # Match the temporal checks in src/nsfw.rs::repeated_phar_class.
+    start, end = first["start_secs"], first["end_secs"]
+    next_start, next_end = second["start_secs"], second["end_secs"]
+    return (all(map(math.isfinite, (start, end, next_start, next_end)))
+            and 0 <= start < end and start < next_start < next_end
+            and next_start <= end + 0.75)
+
+
 def summarize_labeled(videos, labels):
     by_label = {label: {"clips": 0, "windows": 0, "correct_top1": 0} for label in labels}
-    neutral = {"clips": 0, "windows": 0, "windows_at_or_above_0_70": 0}
+    positions = dict.fromkeys((label for label in labels if label in POSITION_LABELS), 0)
+    neutral = {"clips": 0, "windows": 0, "windows_at_or_above_0_70": 0,
+               "clips_with_adjacent_windows": 0, "clips_with_qualifying_position": 0}
     for clip in videos:
         expected = clip["expected_label"]
         windows = clip["result"]["windows"]
+        adjacent = [(first, second) for first, second in zip(windows, windows[1:])
+                    if adjacent_windows(first, second)]
+        qualifying_positions = {
+            first["label"] for first, second in adjacent
+            if first["label"] in positions and first["label"] == second["label"]
+            and POSITION_SCORE_MIN <= first["score"] <= 1
+            and POSITION_SCORE_MIN <= second["score"] <= 1
+        }
         if expected == "neutral":
             neutral["clips"] += 1
             neutral["windows"] += len(windows)
             neutral["windows_at_or_above_0_70"] += sum(w["score"] >= 0.70 for w in windows)
+            neutral["clips_with_adjacent_windows"] += bool(adjacent)
+            neutral["clips_with_qualifying_position"] += bool(qualifying_positions)
             continue
         row = by_label[expected]
         row["clips"] += 1
         row["windows"] += len(windows)
         row["correct_top1"] += sum(w["label"] == expected for w in windows)
+        if expected in qualifying_positions:
+            positions[expected] += 1
     missing = [label for label, row in by_label.items() if not row["correct_top1"]]
+    missing_positions = [label for label, count in positions.items() if not count]
+    label_coverage_passed = not missing and neutral["windows"] > 0
     return {
         "by_label": by_label,
         "labels_without_correct_top1": missing,
         "neutral": neutral,
-        "label_coverage_passed": not missing and neutral["windows"] > 0,
+        "label_coverage_passed": label_coverage_passed,
+        "clips_with_expected_qualifying_position": positions,
+        "positions_without_qualifying_pair": missing_positions,
+        "passed": (label_coverage_passed and not missing_positions
+                   and neutral["clips_with_adjacent_windows"] > 0
+                   and neutral["clips_with_qualifying_position"] == 0),
     }
 
 
@@ -164,7 +202,7 @@ def main():
         if args.device != "cpu":
             report["peak_allocated_bytes"] = model.torch.cuda.max_memory_allocated()
             report["peak_reserved_bytes"] = model.torch.cuda.max_memory_reserved()
-        report["passed"] = not labeled or report["labeled_results"]["label_coverage_passed"]
+        report["passed"] = not labeled or report["labeled_results"]["passed"]
     except Exception as error:
         report["passed"] = False
         report["error"] = type(error).__name__ if labeled else str(error)

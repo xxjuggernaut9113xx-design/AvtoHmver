@@ -87,6 +87,16 @@ was decoded. Neutral confidence remains separately reported for review.
 Seven evaluator tests passed, including an incomplete manifest and
 an inference result with a missing class or no neutral windows.
 
+The evaluator now reports raw top-1 coverage and position eligibility
+separately. Its labeled run fails unless each of the seven application
+positions qualifies on at least one correctly labeled clip using the
+same confidence and adjacency conditions as the Rust rule. The neutral
+set must include an adjacent pair and yield zero qualifying positions.
+This checks eligibility from worker output. The Rust persistence tests
+exercise the application tag path separately. The evaluator regression
+covers isolated or low-confidence hits, timestamp gaps, and a neutral
+false positive. A labeled real-video acceptance run remains pending.
+
 ## Same-worker CPU and CUDA neutral replay
 
 On December 2, the retained official checkpoint and 14-second neutral
