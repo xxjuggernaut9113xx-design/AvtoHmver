@@ -96,7 +96,7 @@ test('release workflow builds native Windows and Linux binaries without browser 
   assert.match(workflow, /build-server-installers\.ps1/);
   const release = workflow.slice(workflow.indexOf('\n  release:'));
   const needs = release.match(/^\s+needs:\s*\[([^\]]+)\]/m)?.[1].split(',').map(value => value.trim()) || [];
-  for (const gate of ['dependency-security', 'fanservice-browser', 'windows-installers', 'linux']) {
+  for (const gate of ['dependency-security', 'fanservice-browser', 'windows-installers', 'linux', 'windows-mod-source']) {
     assert.ok(needs.includes(gate), `release must wait for ${gate}`);
   }
   assert.match(workflow, /cargo build -vv --release --locked -p \$\{\{ matrix\.package \}\} --bin/);
@@ -104,6 +104,19 @@ test('release workflow builds native Windows and Linux binaries without browser 
   assert.match(workflow, /RUST_BACKTRACE: full/);
   assert.doesNotMatch(workflow, /tauri|webkit|macos/i);
   assert.equal(fs.existsSync(path.join(root, '.github/workflows/windows-release.yml')), false);
+});
+
+test('the tagged release reuses the Windows mod archive built on ordinary CI runs', () => {
+  const workflow = read('.github/workflows/desktop-release.yml');
+  const build = workflow.slice(workflow.indexOf('\n  windows-mod-source:'), workflow.indexOf('\n  release:'));
+  const release = workflow.slice(workflow.indexOf('\n  release:'));
+  assert.doesNotMatch(build, /^\s+if:/m);
+  assert.match(build, /git archive .*HEAD LICENSE mod/);
+  assert.match(build, /sha256sum/);
+  assert.match(build, /actions\/upload-artifact@v4\s+with:\s+name: fanservice-windows-mod-source/);
+  assert.match(release, /if: startsWith\(github\.ref, 'refs\/tags\/v'\)/);
+  assert.match(release, /actions\/download-artifact@v4\s+with:\s+name: fanservice-windows-mod-source\s+path: release-artifacts\/fanservice/);
+  assert.doesNotMatch(release, /git archive/);
 });
 
 test('obsolete desktop WebView configuration is absent', () => {

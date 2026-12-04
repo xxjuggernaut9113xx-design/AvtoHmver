@@ -247,9 +247,26 @@ jobs:
           name: avtohmver-viewer-linux
           path: target/release/avtohmver-viewer
 
+  windows-mod-source:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stage Windows mod source and checksum
+        run: |
+          mkdir -p windows-mod
+          revision="$(git rev-parse --short HEAD)"
+          archive="fanservice-windows-mod-source-${revision}.zip"
+          git archive --format=zip --output="windows-mod/${archive}" HEAD LICENSE mod
+          (cd windows-mod && sha256sum "${archive}" > "${archive}.sha256")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fanservice-windows-mod-source
+          path: windows-mod/
+          if-no-files-found: error
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [dependency-security, fanservice-browser, windows-installers, linux]
+    needs: [dependency-security, fanservice-browser, windows-installers, linux, windows-mod-source]
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -277,14 +294,10 @@ jobs:
         with:
           name: fanservice-server-windows-packages
           path: release-artifacts/fanservice
-      - name: Stage Windows mod source and checksum
-        shell: bash
-        run: |
-          mkdir -p release-artifacts/fanservice
-          revision="$(git rev-parse --short HEAD)"
-          archive="fanservice-windows-mod-source-${revision}.zip"
-          git archive --format=zip --output="release-artifacts/fanservice/${archive}" HEAD LICENSE mod
-          (cd release-artifacts/fanservice && sha256sum "${archive}" > "${archive}.sha256")
+      - uses: actions/download-artifact@v4
+        with:
+          name: fanservice-windows-mod-source
+          path: release-artifacts/fanservice
       - uses: softprops/action-gh-release@v2
         with:
           draft: true

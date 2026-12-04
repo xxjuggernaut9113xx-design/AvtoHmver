@@ -13,10 +13,12 @@ The installer verifies that loader
 against its archive; it does not install or replace it. No game or loader
 binaries are bundled. AAC/MP3 conversion requires an explicit FFmpeg executable.
 
-The release draft stages a `fanservice-windows-mod-source-<commit>.zip`
-and its SHA-256 checksum from the tagged commit. The archive contains
-the installer source and license. Follow the helper build instructions
-for the pinned DLLs and use your own exact game and loader installation.
+The Windows mod source job produces
+`fanservice-windows-mod-source-<commit>.zip` and its SHA-256 checksum
+on branch and tagged workflow runs. The release draft uses the archive
+built by the tagged run. The archive contains the installer source and
+license. Follow the helper build instructions for the pinned DLLs and
+use your own exact game and loader installation.
 
 ## Install and run
 
