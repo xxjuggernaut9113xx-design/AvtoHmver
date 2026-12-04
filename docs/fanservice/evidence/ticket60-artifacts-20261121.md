@@ -1219,3 +1219,29 @@ The matching `d3dcompiler_43.dll` in both Host packages had a valid
 Microsoft signature. The verified digests and signature results are
 retained in the local `verified-windows-package-report.json`. The
 release job was skipped.
+
+## Current Windows mod source and installer replay
+
+[Run 47299907922](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/47299907922)
+built the Windows mod source at `06d904aa4a819b53aa5a86e657bc5919b3d81f05`.
+GitHub artifact ID was `15823318170`. The 305,344-byte outer ZIP matched
+its GitHub SHA-256
+`2fc6a371e13982399fc4a35f9ffa370ee0de510ed39feb9453d3a3b9811385be`.
+The inner ZIP matched its published checksum
+`408b2a56a619beda1ed91dc38d6ef519c2c57fa375c1ff55828cf37fbde308b5`.
+Both ZIPs passed their CRC checks. All 118 files matched the exact Git
+revision byte-for-byte with LF checkout normalization disabled. The
+local archive used for comparison had a different container hash.
+
+Using the standard installer against a disposable v0.05.1 game tree,
+the baseline at `da723695` installed correctly. Upgrading to the exact
+downloaded ZIP changed only `Native/video-relay.mjs` among the 20 owned
+files. The ownership manifest matched installed bytes before and after
+upgrade. All 20 owned files were removed normally, and all 11 protected
+fixture files retained their hashes throughout. The two reused native
+DLLs reported `NotSigned` through Authenticode. The game stayed closed.
+All 119 native companion tests passed locally on the tested revision.
+
+The artifact and lifecycle records are in
+`E:/avtohmver-build/ticket60-ci-47299907922-mod/verified-mod-source.json`
+and `E:/avtohmver-build/ticket60-mod-ci-47299907922-lifecycle/lifecycle.json`.
