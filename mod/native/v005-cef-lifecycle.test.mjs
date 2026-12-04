@@ -33,6 +33,7 @@ test('the first native document can retry navigation in place before reparenting
  const suite=`
 local function valid(o) return o and o.alive end
 local function text(v) return v end
+local function boolean(v) return v and 'true' or 'false' end
 local function log() end
 local owner,entry,menuList,entryToken,lastClick,entryHTML,entryURL,entryReady,entryDeadline,entryLastLoad
 local initialCanvasPending,initialNavigationRetried

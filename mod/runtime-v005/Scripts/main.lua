@@ -50,6 +50,7 @@ end
 local generation, epoch, signature = 0, nil, nil
 local base = tostring(os.time()) .. '-' .. tostring(math.random(1, 2147483647))
 local owner, entry, browser, entryToken, lastClick, lastRequest
+local savedPanelURL
 local entryHTML, entryURL, entryReady, entryDeadline, entryLastLoad, panelDeadline, panelLastLoad
 local initialCanvasPending, initialNavigationRetried
 local lastFailure, lastGate
@@ -105,8 +106,8 @@ local function pollOriginalPlaylist()
         request.reply('{"ok":false,"error":' .. quote(tostring(problem)) .. '}')
     end
 end
-local function entryDocumentURL()
-    local html = entryHTML:gsub('ENTRY_TOKEN', entryToken)
+local function entryDocumentURL(html)
+    html = html or entryHTML:gsub('ENTRY_TOKEN', entryToken)
     return 'data:text/html;charset=utf-8,' .. html:gsub('.', function(c) return string.format('%%%02X', c:byte()) end)
 end
 local function placeEntry(inPanel)
@@ -164,7 +165,7 @@ local function closePanel(reason)
         browser:ExecuteJavascript('globalThis.FanserviceNativeTransport && globalThis.FanserviceNativeTransport.revoke()')
         browser:RemoveFromParent()
     end
-    browser, lastRequest, panelDeadline, panelLastLoad = nil, 0, nil, nil
+    browser, lastRequest, panelDeadline, panelLastLoad, savedPanelURL = nil, 0, nil, nil, nil
     if valid(entry) and valid(owner) and valid(menuList) and not initialCanvasPending then placeEntry(false) end
     renew()
 end
@@ -236,7 +237,7 @@ local function attach(menu)
     menuList = menu.StartGameButton:GetParent()
     assert(valid(menuList) and menuList:GetClass():GetFullName() == 'Class /Script/UMG.VerticalBox', 'Original main-menu list is not a supported vertical box.')
     entryToken = epoch .. '-' .. tostring(menu:GetAddress())
-    entryHTML = '<!doctype html><title>FANSERVICE_ENTRY_READY:' .. entryToken .. '</title><meta name="viewport" content="width=device-width"><style>*{box-sizing:border-box}html,body{width:100%;height:100%;overflow:hidden}body{margin:0;background:#000;color:#fff}button{width:100%;height:100%;background:#000;color:#fff;border:0;border-radius:0;font:900 36px "Arial Black",Arial,sans-serif;letter-spacing:2px;text-transform:uppercase;cursor:pointer}button:hover{background:#fff;color:#000}button:focus-visible{outline:3px solid #59cfff;outline-offset:-4px}</style><button>Fanservice</button><script>let n=0;document.querySelector("button").onclick=()=>{document.title="FANSERVICE_ENTRY:' .. entryToken .. ':"+(++n)};</script>'
+    entryHTML = '<!doctype html><title>FANSERVICE_ENTRY_READY:' .. entryToken .. '</title><meta name="viewport" content="width=device-width"><style>*{box-sizing:border-box}html,body{width:100%;height:100%;overflow:hidden}body{display:flex;margin:0;background:#000;color:#fff}button{flex:1;height:100%;background:#000;color:#fff;border:0;font:900 19px "Arial Black",Arial,sans-serif;text-transform:uppercase;cursor:pointer}button:hover{background:#fff;color:#000}button:focus-visible{outline:3px solid #59cfff;outline-offset:-4px}</style><button>Fanservice</button><button id="saved">Saved videos</button><script>let n=0;for(const button of document.querySelectorAll("button"))button.onclick=()=>{document.title="FANSERVICE_ENTRY:' .. entryToken .. ':"+(++n)+(button.id?":saved":"")};</script>'
     entryHTML = entryHTML:gsub(entryToken:gsub('%-', '%%-'), 'ENTRY_TOKEN')
     entryURL = entryDocumentURL()
     entry = widget(menu, {anchors={Minimum={X=1,Y=0},Maximum={X=1,Y=0}},margin={Left=-365,Top=35,Right=335,Bottom=66}}, 220, entryURL)
@@ -244,11 +245,15 @@ local function attach(menu)
     entryReady, entryDeadline, entryLastLoad = false, os.time() + 30, os.time()
     log('Fanservice entry is loading after age-screen dismissal.')
 end
-local function openPanel()
+local function openPanel(saved)
     assert(owner and Guard.evaluate(owner), 'Original main menu is no longer available.')
     renew()
-    browser = widget(owner, {anchors={Minimum={X=0,Y=0},Maximum={X=1,Y=1}},margin={Left=95,Top=105,Right=25,Bottom=25}}, 210, page)
-    browser:LoadURL(page, '', false)
+    if saved then
+        savedPanelURL = entryDocumentURL('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Saved videos ' .. epoch .. '</title><style>body{background:#090909;color:white;margin:0;padding:24px;border:2px solid white;min-height:100vh;box-sizing:border-box;font:18px Arial,sans-serif}select,button{background:#111;color:white;border:1px solid #ddd;font:inherit;padding:10px;margin:4px}button:disabled{opacity:.4}</style><main id="saved-videos"><h1>Saved videos</h1><p id="saved-status" role="status">Reading saved packs…</p><label>Pack <select id="saved-packs" disabled></select></label><button id="saved-prepare" disabled>Prepare next round</button></main>')
+    end
+    local url = savedPanelURL or page
+    browser = widget(owner, {anchors={Minimum={X=0,Y=0},Maximum={X=1,Y=1}},margin={Left=95,Top=105,Right=25,Bottom=25}}, 210, url)
+    browser:LoadURL(url, '', false)
     panelDeadline, panelLastLoad = os.time() + 30, os.time()
     placeEntry(true)
     lastRequest = 0
@@ -265,7 +270,7 @@ local function pollEntry()
                 return
             end
             entryReady = true
-            entry:ExecuteJavascript('document.querySelector("button").textContent="' .. (browser and 'Back' or 'Fanservice') .. '"')
+            entry:ExecuteJavascript('document.querySelector("button").textContent="' .. (browser and 'Back' or 'Fanservice') .. '";document.querySelector("#saved").hidden=' .. boolean(browser ~= nil))
             log('Independent entry document handshake verified.')
         else
             assert(os.time() <= entryDeadline, 'Native entry document did not become ready.')
@@ -279,25 +284,30 @@ local function pollEntry()
             return
         end
     end
-    local token, click = title:match('^FANSERVICE_ENTRY:([%d%-]+):(%d+)$')
+    local token, click, action = title:match('^FANSERVICE_ENTRY:([%d%-]+):(%d+)(.*)$')
     click = tonumber(click)
-    if token == entryToken and click and click > lastClick and click <= 2147483647 then
+    if token == entryToken and click and click > lastClick and click <= 2147483647 and (action == '' or action == ':saved') then
         lastClick = click
-        if browser then closePanel() else openPanel() end
+        if browser then closePanel() else openPanel(action == ':saved') end
     end
 end
 local function pollPanel(store)
     if not browser then return end
     assert(valid(browser), 'Fanservice browser was released.')
     local url = text(browser:GetUrl())
+    local function currentDocument(candidate)
+        if savedPanelURL then return candidate == savedPanelURL end
+        return candidate:sub(1, #page) == page
+    end
     if url == '' or url == 'about:blank' then
-        assert(os.time() <= panelDeadline, 'Native Server document did not become ready.')
-        if os.time() - panelLastLoad >= 3 then panelLastLoad = os.time(); browser:LoadURL(page, '', false) end
+        assert(os.time() <= panelDeadline, 'Fanservice panel did not become ready.')
+        if os.time() - panelLastLoad >= 3 then panelLastLoad = os.time(); browser:LoadURL(savedPanelURL or page, '', false) end
         return
     end
-    if url:sub(1, #page) ~= page then closePanel('Panel left its configured Server.'); return end
+    if not currentDocument(url) then closePanel('Fanservice panel navigated away.'); return end
     browser:ExecuteJavascript('globalThis.__fanserviceNativeEpoch=' .. quote(epoch)
-        .. ';globalThis.__fanserviceNativeVideo=' .. tostring(video ~= nil) .. ';' .. javascript)
+        .. ';globalThis.__fanserviceNativeVideo=' .. tostring(video ~= nil)
+        .. ';globalThis.__fanserviceNativeSaved=' .. tostring(savedPanelURL ~= nil) .. ';' .. javascript)
     local title = text(browser:GetTitle())
     if #title > 65536 then return end
     local requestEpoch, id, action, encoded = title:match('^FANSERVICE_RPC:([%d%-]+):(%d+):([a-z]+):(.*)$')
@@ -306,12 +316,14 @@ local function pollPanel(store)
     lastRequest = id
     local target, snapshot = browser, epoch
     local function reply(payload)
-        if browser == target and epoch == snapshot and valid(target) and text(target:GetUrl()):sub(1, #page) == page then
+        if browser == target and epoch == snapshot and valid(target) and currentDocument(text(target:GetUrl())) then
             target:ExecuteJavascript('globalThis.FanserviceNativeTransport && globalThis.FanserviceNativeTransport.receive(' .. tostring(id) .. ',' .. payload .. ')')
         end
     end
     local ok, problem = pcall(function()
-        if action == 'state' and encoded == '' then reply('{"ok":true,"state":' .. catalog(store) .. '}')
+        if savedPanelURL and action ~= 'companionread' and action ~= 'videoprepare' then
+            error('This action is unavailable in Saved videos.')
+        elseif action == 'state' and encoded == '' then reply('{"ok":true,"state":' .. catalog(store) .. '}')
         elseif action == 'musicprepare' then error('Deliver music to the original Playlist from this v0.05 panel.')
         elseif action == 'openplaylist' then
             assert(Companion.decode(encoded) == '{}', 'Invalid original Playlist request.')

@@ -36,6 +36,38 @@ test('controls require the native bridge and library and initialize once per epo
  assert.equal(setup({transport:false}).root.children.length,0);assert.equal(setup({library:false}).root.children.length,0);
  const f=setup();f.runAgain();assert.equal(f.root.children.length,1);assert.equal(f.intervals.size,1);
 });
+test('local Saved videos only offers matching copies and prepares through the native bridge',async()=>{
+ const documentElements=Object.fromEntries(['#saved-videos','#saved-status','#saved-packs','#saved-prepare'].map(key=>[key,new Element(key)]));
+ const state={revision:7,packs:[{id:'custom:neutral',name:'Neutral',library_id:'one'},
+  {id:'custom:other',name:'Other',library_id:'two'}],snapshots:{'custom:neutral':{library_id:'one'},'custom:other':{library_id:'one'}}};
+ const calls=[];
+ const sandbox={__fanserviceNativeSaved:true,__fanserviceNativeVideo:true,document:{
+  querySelector:key=>documentElements[key],createElement:tag=>new Element(tag)},
+  FanserviceNativeTransport:{epoch:'1-2',async request(action,payload){calls.push({action,payload:JSON.parse(JSON.stringify(payload))});return state;}}};
+ vm.runInNewContext(source,sandbox);
+ await new Promise(resolve=>setImmediate(resolve));
+ const select=documentElements['#saved-packs'],button=documentElements['#saved-prepare'];
+ assert.deepEqual(select.children.map(row=>row.textContent),['Neutral']);
+ select.value='custom:neutral';state.revision=8;await button.onclick();
+ assert.deepEqual(calls,[{action:'companionread',payload:{}},{action:'companionread',payload:{}},
+  {action:'videoprepare',payload:{pack_id:'custom:neutral',expected_revision:8,decoder_handoff:true}}]);
+ assert.match(documentElements['#saved-status'].textContent,/start a session from the original menu/);
+ sandbox.FanserviceNativeControls.revoke();await button.onclick();assert.equal(calls.length,3);
+});
+test('the data-document transport exposes only the two Saved videos requests',async()=>{
+ const bridge=readFileSync(new URL('../runtime/Scripts/bridge.js',import.meta.url),'utf8');
+ const sandbox={__fanserviceNativeSaved:true,__fanserviceNativeEpoch:'1-2',location:{protocol:'data:',pathname:'text/html,fixture'},
+  document:{title:'',querySelector:()=>null},setTimeout,clearTimeout,addEventListener(){},removeEventListener(){}};
+ vm.runInNewContext(bridge,sandbox);
+ const transport=sandbox.FanserviceNativeTransport;
+ await assert.rejects(transport.request('snapshotdelete',{pack_id:'custom:neutral'}),/unavailable in Saved videos/);
+ assert.equal(sandbox.document.title,'');
+ const reply=transport.request('companionread',{});
+ assert.equal(sandbox.document.title,'FANSERVICE_RPC:1-2:1:companionread:%7B%7D');
+ transport.receive(1,{ok:true,data:{revision:4}});
+ assert.equal((await reply).revision,4);
+ transport.revoke();
+});
 test('music delivery uses a positive ID and the current revision, then directs original Playlist',async()=>{
  const f=setup();f.input('Server soundtrack ID').value='3';await f.button('Deliver soundtrack to Playlist').onclick();
  assert.deepEqual(f.calls,[{action:'companionread',payload:{}},{action:'musicdeliver',payload:{track_id:3,expected_revision:7}},{action:'companionread',payload:{}}]);

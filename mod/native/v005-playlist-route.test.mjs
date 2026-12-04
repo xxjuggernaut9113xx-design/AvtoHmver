@@ -22,15 +22,16 @@ local function visible() return true end
 local owner = {StartGameButton = {IsVisible = visible}}
 local Guard = {evaluate = visible}
 local page, epoch, lastRequest, javascript = 'http://fixture/fanservice/', '1-2', 0, ''
-local title, reply, screen
+local title, reply, screen, savedPanelURL, redirected, closed
 local browser = {
- GetUrl = function() return page end,
+ GetUrl = function() return redirected or savedPanelURL or page end,
  GetTitle = function() return title end,
  ExecuteJavascript = function(_, value)
   if value:find('.receive(', 1, true) then reply = value end
  end,
 }
 local broker = {request = function() error('Playlist escaped the local route') end}
+local function closePanel() closed=true end
 local function FindFirstOf(class)
  if class == 'SongManager_WIDGET_C' then return screen and screen.MusicPlaylistManager end
  assert(class == 'GameModeCustomizationScreen_WIDGET_C')
@@ -76,6 +77,27 @@ pollPanel()
 time = 5
 pollOriginalPlaylist()
 assert(startCount == 2 and manageCount == 1 and reply:find('did not become available', 1, true))
+
+savedPanelURL='data:text/html,exact-saved-panel'
+local requests={}
+local pendingReply
+broker.request=function(_,action,_,respond,decoder)
+ requests[#requests+1]=action
+ if action=='companionread' then pendingReply=respond
+ elseif action=='videoprepare' then assert(decoder==true);respond('{"ok":true}') end
+end
+title='FANSERVICE_RPC:1-2:4:openplaylist:%7B%7D';pollPanel()
+assert(reply:find('unavailable in Saved videos',1,true) and #requests==0)
+title='FANSERVICE_RPC:1-2:5:companionread:%7B%7D';pollPanel();pollPanel()
+assert(#requests==1 and requests[1]=='companionread')
+reply=nil
+redirected='data:text/html,changed-document';pendingReply('{"ok":true}')
+assert(reply==nil)
+pollPanel();assert(closed)
+redirected=nil
+video={}
+title='FANSERVICE_RPC:1-2:6:videoprepare:%7B%7D';pollPanel()
+assert(#requests==2 and requests[2]=='videoprepare' and reply:find('"ok":true',1,true))
 `;
  const state = lauxlib.luaL_newstate();
  lualib.luaL_openlibs(state);

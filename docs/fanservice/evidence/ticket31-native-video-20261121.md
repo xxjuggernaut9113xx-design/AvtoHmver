@@ -1051,6 +1051,17 @@ including connection failure during Server resolution and during
 the decoder preflight request. Offline entry through the original
 game's Server-hosted panel still needs a live check.
 
+The original menu now offers a separate Saved videos action. It opens
+an embedded local document and lists saved packs for the current
+library using the companion. Preparing a saved pack keeps the existing
+ownership, enabled-pack, and session checks. The player can return
+to the original menu to start a round after preparation. The local
+document permits only saved-pack reads and decoder preparation.
+Tests cover menu reparenting, stale replies after document changes,
+blocked actions, and preparing with the current saved-pack revision.
+All 125 native tests, 28 runtime installer tests, and 17 bridge and
+ownership tests passed. The installed original-game replay is pending.
+
 The isolated Windows installer replay upgraded the exact CI source at
 `06d904aa` to the local Git archive at `c6f47242`. Only `Native/host.mjs`
 and `Native/video-relay.mjs` changed among the 20 owned files. All 20

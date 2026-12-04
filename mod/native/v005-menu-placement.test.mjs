@@ -10,6 +10,7 @@ test('main-menu entry survives native reparenting and resets the browser documen
  const suite=`
 local function valid(o) return o and o.alive end
 local function text(v) return v end
+local function boolean(v) return v and 'true' or 'false' end
 local function log() end
 local entryReady,entryDeadline,entryLastLoad,lastClick=true,0,0,14
 local entryToken='123-456'
@@ -18,6 +19,7 @@ local entryURL
 local browser=nil
 local title='FANSERVICE_ENTRY_READY:'..entryToken
 local listAdds,canvasAdds,loads,opens,closes=0,0,0,0,0
+local savedOpened
 local label=''
 local slot={alive=true}
 function slot:SetSize(v) assert(v.SizeRule==1 and v.Value==1) end
@@ -39,7 +41,7 @@ function entry:LoadURL(url,post,response) assert(url==entryURL and post=='' and 
 function entry:GetTitle() return title end
 local openPanel,closePanel
 `+placement+`
-openPanel=function() opens=opens+1;browser={};placeEntry(true) end
+openPanel=function(saved) savedOpened=saved;opens=opens+1;browser={};placeEntry(true) end
 closePanel=function() closes=closes+1;browser=nil;placeEntry(false) end
 `+polling+`
 placeEntry(false)
@@ -51,8 +53,10 @@ pollEntry();assert(label:find('Back'))
 title='FANSERVICE_ENTRY:'..entryToken..':1';pollEntry()
 assert(closes==1 and listAdds==2 and not entryReady)
 pollEntry();assert(label:find('Fanservice'))
-title='FANSERVICE_ENTRY:'..entryToken..':1';pollEntry()
-assert(opens==2 and loads==4)
+title='FANSERVICE_ENTRY:'..entryToken..':1:unexpected';pollEntry()
+assert(opens==1)
+title='FANSERVICE_ENTRY:'..entryToken..':1:saved';pollEntry()
+assert(opens==2 and loads==4 and savedOpened)
 menuList.alive=false
 assert(not pcall(placeEntry,false))
 `;

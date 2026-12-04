@@ -1,7 +1,8 @@
 (function () {
   'use strict';
   const epoch = globalThis.__fanserviceNativeEpoch;
-  if (!location.pathname.startsWith('/fanservice/') || typeof epoch !== 'string' ||
+  const savedPanel = location.protocol === 'data:' && globalThis.__fanserviceNativeSaved === true;
+  if ((!savedPanel && !location.pathname.startsWith('/fanservice/')) || typeof epoch !== 'string' ||
       !/^[0-9-]{1,128}$/.test(epoch) || !/[0-9]/.test(epoch)) return;
   if (globalThis.FanserviceNativeTransport && globalThis.FanserviceNativeTransport.epoch === epoch) return;
   if (globalThis.FanserviceNativeTransport) globalThis.FanserviceNativeTransport.revoke();
@@ -46,6 +47,9 @@
     return new Promise((resolve, reject) => {
       if (globalThis.__fanserviceNativeEpoch !== epoch) transport.revoke();
       if (revoked) return reject(new Error('The native game connection is closed.'));
+      if (savedPanel && action !== 'companionread' && action !== 'videoprepare') {
+        return reject(new Error('This action is unavailable in Saved videos.'));
+      }
       if (companionActions.has(action)) {
         if (packName === '') packName = {};
         if (!packName || typeof packName !== 'object' || Array.isArray(packName)) return reject(new Error('Invalid native companion payload.'));

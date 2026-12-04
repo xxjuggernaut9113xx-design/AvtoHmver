@@ -1,10 +1,49 @@
 (function(){
  'use strict';
- const transport=globalThis.FanserviceNativeTransport,library=document.querySelector('#library');
- if(!transport||typeof transport.request!=='function'||typeof transport.epoch!=='string'||!transport.epoch||!library)return;
+ const transport=globalThis.FanserviceNativeTransport;
+ if(!transport||typeof transport.request!=='function'||typeof transport.epoch!=='string'||!transport.epoch)return;
  const epoch=transport.epoch;
  if(globalThis.FanserviceNativeControls?.epoch===epoch)return;
  globalThis.FanserviceNativeControls?.revoke();
+ if(globalThis.__fanserviceNativeSaved===true&&document.querySelector('#saved-videos')){
+  const status=document.querySelector('#saved-status');
+  const select=document.querySelector('#saved-packs');
+  const prepare=document.querySelector('#saved-prepare');
+  let revoked=false;
+  const active=()=>!revoked&&globalThis.FanserviceNativeTransport===transport;
+  const savedPacks=state=>state.packs.filter(pack=>state.snapshots[pack.id]?.library_id===pack.library_id);
+  globalThis.FanserviceNativeControls={epoch,revoke(){revoked=true;select.disabled=prepare.disabled=true;}};
+  if(globalThis.__fanserviceNativeVideo!==true){status.textContent='Native video is unavailable.';return;}
+  (async()=>{
+   try{
+    const state=await transport.request('companionread',{});
+    if(!active())return;
+    const packs=savedPacks(state);
+    for(const pack of packs){
+     const option=document.createElement('option');option.value=pack.id;option.textContent=pack.name;select.append(option);
+    }
+    status.textContent=packs.length?'Choose a pack enabled in original Unlocks.':'No saved video packs for this profile.';
+    select.disabled=prepare.disabled=packs.length===0;
+   }catch(error){if(active())status.textContent=error.message;}
+  })();
+  prepare.onclick=async()=>{
+   if(prepare.disabled||!active())return;
+   const id=select.value;
+   select.disabled=prepare.disabled=true;
+   status.textContent='Preparing the next round…';
+   try{
+    const state=await transport.request('companionread',{});
+    if(!active())return;
+    if(!savedPacks(state).some(pack=>pack.id===id))throw Error('The saved copy changed. Reopen Saved videos.');
+    await transport.request('videoprepare',{pack_id:id,expected_revision:state.revision,decoder_handoff:true});
+    if(active())status.textContent='Ready. Press Back, then start a session from the original menu.';
+   }catch(error){if(active())status.textContent=error.message;}
+   finally{if(active())select.disabled=prepare.disabled=false;}
+  };
+  return;
+ }
+ const library=document.querySelector('#library');
+ if(!library)return;
  if(document.head&&document.documentElement?.classList){
   document.documentElement.classList.add('fanservice-game');
   if(!document.querySelector('#fanservice-game-style')){
