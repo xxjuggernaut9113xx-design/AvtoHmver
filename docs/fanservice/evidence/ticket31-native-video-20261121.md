@@ -930,3 +930,32 @@ reconnect to `c9166c95`. Ending the synthetic session revoked the
 lease. Both listeners closed after the check. This change reduces
 work per failed request. The installed game's retry count has not
 been measured with this change.
+
+### December 3 grouped original-game preflight for #33
+
+The isolated v0.05.1 installation now contains the updated owned relay
+(`80d52099a60390908855df77bbee6a7817fb3dfdcf09a67e9195a25f1f07d690`).
+The installer verified the original executable and pinned loader and
+reported that it retained the companion state, music sessions and video
+status. The installed read-only layout probe also matched its source.
+All 118 native companion tests passed after staging.
+
+The local launcher `.test-tmp/ticket33-control-loop.ps1` passed
+`-VerifyOnly`. It verified the game, relay, layout probe, neutral test
+pack, and Server binary extracted from the current-user installer in
+[Actions run 47192663339](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/47192663339).
+The Server served the packaged Web panel before and after restart with
+the same library identity, which matched the staged saved snapshot.
+The preflight closed both Server processes and left the game and
+companion closed.
+
+In the interactive run, the launcher allows repeated offline and online
+transitions in one game process. Start with the prepared video pack and
+capture the moving foreground and surrounding original background before
+and during the outage. Keep the session active during reconnect and
+capture the first normal media change, the short HUD notice, and the
+new live open of a frozen member. Then change packs in original Unlocks
+and repeat the offline check for the portrait still, correlating the
+layout probe with the slot-publication log. The neutral test pack can
+exercise ordinary original import. The genuine original gameplay pack
+and its default fallback identity remain unavailable.
