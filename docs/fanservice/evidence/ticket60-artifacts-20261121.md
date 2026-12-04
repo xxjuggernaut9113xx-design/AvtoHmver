@@ -1191,3 +1191,31 @@ job passed current-user and all-users Server lifecycle and the desktop
 profile-preservation installer smoke. The tagged release job was skipped.
 The same-run Viewer package also passed
 [the installed Viewer shortcut check](../../parity/evidence/D-02.md).
+
+#### Windows package contents and signatures from run 47259869846
+
+Both downloaded package bundles from the green run matched the Actions
+API byte lengths and SHA-256 digests. All six accompanying edition and
+package downloads used in the check passed ZIP CRC verification.
+
+- `avtohmver-windows-installers` (`15807988849`), 410,095,857 bytes,
+  SHA-256 `71ecf9606f5aaa14d31a42084a2b0c2c67e2749e2d6f073d2ff969316db26d56`.
+- `fanservice-server-windows-packages` (`15807953980`), 335,961,242 bytes,
+  SHA-256 `f482cce050b093cf7d700ea67b29c06d4b86328df0a98dbafd573fc72fe17a2e`.
+
+All six edition installers passed 7-Zip integrity checks and matched
+their same-run standalone binaries and source license. Both Server
+setups matched all 139 Web files and both lifecycle scripts from the
+tested commit. Each Host included the six verified runtime files and
+each Viewer included the two expected runtime DLLs. The supplemental
+Fanservice Server setup passed 7-Zip verification and matched all 339
+files in its ZIP. Its shipped SHA256SUMS passed for both the setup
+(`1dffaf799d0fc77e34c91e52c99dc7fda098c610c8c42f7c2b3304cdf3dd6d1c`)
+and ZIP (`76a8e96bc8f6326d2ae8c3bbe7d55cd94786e7f24bd8b6ca0b5ccf9f8b317294`).
+
+Authenticode reported `NotSigned` for all seven setups, all seven
+uninstallers, the three application binaries, and five runtime files.
+The matching `d3dcompiler_43.dll` in both Host packages had a valid
+Microsoft signature. The verified digests and signature results are
+retained in the local `verified-windows-package-report.json`. The
+release job was skipped.
