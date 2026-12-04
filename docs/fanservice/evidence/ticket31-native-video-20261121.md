@@ -1090,3 +1090,11 @@ bridge and controls rendered a matching pack, read its current revision,
 and issued the decoder prepare request from the visible button. The UI
 then showed the original-menu instructions. The check used simulated
 native replies and generated no HTTP requests or JavaScript errors.
+
+The [GitHub mod compatibility run](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/47440232380)
+passed all 125 native companion and Lua tests at `9290273a`. The
+[Windows mod source job](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/47440232623)
+uploaded artifact `15896836506`. The raw artifact and inner archive
+matched their published SHA-256 digests and passed ZIP CRC verification.
+All 118 files matched the exact Git source. The archive's mod tree
+matches the source used to stage the original-game fixture.
