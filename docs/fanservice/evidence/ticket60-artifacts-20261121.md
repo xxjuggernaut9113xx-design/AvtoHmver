@@ -1160,4 +1160,26 @@ The checksum matched and the archive's 131 entries passed ZIP CRC
 verification. The archive held the license and the tracked `mod/`
 tree, including the v0.05 installer source. All nine packaging contract
 tests and all 28 v0.05 installer tests passed. The new job has local
-packaging evidence. Its GitHub upload remains unverified.
+packaging evidence.
+
+The `windows-mod-source` job passed on non-tag
+[run 47259869846](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/47259869846)
+at `da723695860c0449e3934197a730a44382f4a5a9`. The raw Actions artifact
+ZIP matched GitHub's SHA-256
+`a7a4495c737b9cd6c0231ab9b7df2b6eab634d399e92bafd790ca12748427ebe`.
+It contained the source ZIP and its checksum sidecar. The inner
+`fanservice-windows-mod-source-da72369.zip` matched the sidecar hash
+`c35b1ab8e109fd5fdca7f13d42b35260c20c4247f58dfa6494575f7c126cebe9`.
+Both ZIPs passed CRC verification. The inner ZIP named the exact Git
+commit in its archive comment, and all 118 files matched a Git archive
+of `LICENSE` and `mod/` with Linux line endings byte-for-byte.
+The Windows-generated ZIP had a different container SHA-256.
+
+The extracted CI archive then upgraded the isolated v0.05.1 fixture
+from the `7c5f167e` mod and removed cleanly. Twenty owned payload
+files were verified against their manifests and removed. Only
+`Native/video-relay.mjs` changed on upgrade, and all eleven protected
+fixture files retained their original hashes across install, upgrade
+and removal. The separately supplied pinned CEF and decoder helpers
+both reported `NotSigned` in Authenticode. The archive itself ships
+source. Its game was left closed throughout the lifecycle check.
