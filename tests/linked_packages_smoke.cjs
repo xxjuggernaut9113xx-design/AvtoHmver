@@ -1,4 +1,6 @@
 const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { chromium } = require('./browser/node_modules/playwright');
@@ -16,9 +18,12 @@ async function run() {
   const portable = path.resolve(root, seed.package);
   assert.ok(portable.startsWith(path.resolve(root) + path.sep));
   const portableBefore = await fs.readFile(portable);
-  const original = path.join(library, 'fixture-001', 'portrait.png');
+  // The seeded portable archive exports source 2. Move that very original
+  // so the archive check exercises independence from its own input.
+  const original = path.join(library, 'fixture-002', 'portrait.png');
   const moved = original + '.moved';
   const originalBefore = await fs.readFile(original);
+  const originalHash = createHash('sha256').update(originalBefore).digest('hex');
   const browser = await chromium.launch({ headless: true, executablePath: process.env.FANSERVICE_BROWSER_EXECUTABLE });
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 850 } });
@@ -47,6 +52,13 @@ async function run() {
     await assert.rejects(fs.stat(container), { code: 'ENOENT' });
     assert.deepEqual(await fs.readFile(moved), originalBefore);
     assert.deepEqual(await fs.readFile(portable), portableBefore);
+    const exportedHashes = JSON.parse(execFileSync('python', ['-c', [
+      'import hashlib, json, sys, zipfile',
+      'with zipfile.ZipFile(sys.argv[1]) as archive:',
+      '    media = [name for name in archive.namelist() if name.startswith("media/") and not name.endswith("/")]',
+      '    print(json.dumps([hashlib.sha256(archive.read(name)).hexdigest() for name in media]))',
+    ].join('\n'), portable], { encoding: 'utf8' }));
+    assert.deepEqual(exportedHashes, [originalHash], 'portable export must contain the original bytes after the move');
     console.log('Browser staging verified hard links and live invalidation, preserving the moved original and portable export.');
   } finally {
     await browser.close();
