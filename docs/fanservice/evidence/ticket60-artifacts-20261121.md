@@ -1267,3 +1267,22 @@ All 119 native companion tests passed locally on the tested revision.
 The artifact and lifecycle records are in
 `E:/avtohmver-build/ticket60-ci-47299907922-mod/verified-mod-source.json`
 and `E:/avtohmver-build/ticket60-mod-ci-47299907922-lifecycle/lifecycle.json`.
+
+## Current Web and browser integration checks
+
+The [Fanservice browser job](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/47299907922/job/144932751432)
+passed all 18 checks against the isolated fixture at
+`06d904aa4a819b53aa5a86e657bc5919b3d81f05`. The Chromium job exercised
+archive export and offline playback, fullscreen and rotation layouts,
+interruption and Return Edge replay, synced pack updates, and native
+companion protocol fixtures for both compatibility builds. The Classic
+trace recorded 100 strokes, 100 feedback pulses, natural completion and
+exactly one winning settlement on the browser's virtual clock. This
+run uses Chromium and synthetic fixtures. Physical Safari and original-game
+results are tracked in their separate device and runtime records.
+
+Browser diagnostics artifact `15824860766` was downloaded as the raw
+1,344,549-byte GitHub ZIP. It passed all ZIP CRC checks and matched
+the GitHub SHA-256 `754d6f7346028735c00530e4eb4ca6aa354fc210af0acf650e071f7723427dc3`.
+The retained run log and original ZIP are under
+`E:/avtohmver-build/ticket60-ci-47299907922/`.
