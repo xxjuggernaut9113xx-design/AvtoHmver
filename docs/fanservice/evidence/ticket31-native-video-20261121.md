@@ -1083,3 +1083,10 @@ preflight verified the standalone Server from run `47299907922`,
 the same library before and after restart, and its downloaded snapshot.
 The launcher can stop Server before opening the game and reconnect it
 within the same session. Live menu and playback verification remain.
+
+With network access disabled, desktop Edge opened the exact staged
+Saved videos `data:` document without changing its URL. The installed
+bridge and controls rendered a matching pack, read its current revision,
+and issued the decoder prepare request from the visible button. The UI
+then showed the original-menu instructions. The check used simulated
+native replies and generated no HTTP requests or JavaScript errors.
