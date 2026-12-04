@@ -1030,3 +1030,23 @@ current or a newer open. The regression verifies that a later range on
 the current open can still show the warning, and both authorized ranges
 can finish. All 119 native companion tests passed. The game HUD has not
 yet been rechecked with this change.
+
+### Video membership and preparation during a Server outage
+
+The retained December 4 game log lists five foreground swaps during
+the video round. Every swap used one of the two prepared fixture files.
+The last saved swap occurred at 03:25:32.194 UTC. The first normal swap
+after the Server returned at 03:25:35.302 occurred at 03:25:41.165,
+following the fresh live HTTP 206 at 03:25:41.059. This links the
+recorded live request and restored notice to the game's next transition.
+
+The companion can prepare a new decoder session during a transport
+outage if a verified, pinned snapshot covers all installed video
+members. The command keeps the receipt's video IDs and original
+paths. The next decoder open can return to the same library after
+reconnect, and an older saved open keeps its original bytes. An
+incomplete copy, a permission denial, or a replacement library
+cannot publish a command. The 123 native companion tests passed,
+including connection failure during Server resolution and during
+the decoder preflight request. Offline entry through the original
+game's Server-hosted panel still needs a live check.

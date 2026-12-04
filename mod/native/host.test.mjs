@@ -218,6 +218,66 @@ async function issueVideoCommand(f, expectedRevision = 1) {
  return {plan, urls};
 }
 
+async function saveVideoSnapshot(f, videos = installedVideos) {
+ const store = await f.host.store(await f.host.context());
+ const manifest = {library_id: pack.library_id, media: videos.map(item => ({
+  ...item, tags: ['slow'], url: `/api/media/${item.id}/stream`,
+ }))};
+ await store.downloadSnapshot(pack.id, {manifest, origin: 'http://127.0.0.1:42169',
+  fetch: async () => new Response('cached'), expectedRevision: 1});
+ return store;
+}
+
+test('a new decoder session uses its complete saved pack during a transport outage', {timeout: 5000}, async t => {
+ for (const failsAt of ['resolve', 'probe']) {
+  await t.test(failsAt, async t => {
+   let offline = true;
+   const f = await videoFixture(t, async (url, {method}) => {
+    if (String(url).includes('/resolve') && (!offline || failsAt === 'probe')) {
+     return json({library_id: pack.library_id, media: resolvedVideos});
+    }
+    if (offline) throw Object.assign(new Error('Server exited'), {code: 'ECONNREFUSED'});
+    return new Response('live', {headers: {[VIDEO_LIBRARY_HEADER]: pack.library_id}});
+   });
+   try {
+    await saveVideoSnapshot(f);
+    const {plan, urls} = await issueVideoCommand(f, 2);
+    f.state.video_session = plan.session_id;
+    await f.pulse();
+    const cached = await fetch(urls[0] + '/open/1', {headers: {Range: 'bytes=1-3'}});
+    assert.equal(cached.status, 206);
+    assert.equal(await cached.text(), 'ach');
+    offline = false;
+    assert.equal(await (await fetch(urls[0] + '/open/2')).text(), 'live');
+    assert.equal(await (await fetch(urls[0] + '/open/1')).text(), 'cached');
+   } finally { await f.host.closeVideoRelay(); }
+  });
+ }
+});
+
+test('offline decoder preparation rejects incomplete copies and authorization failures', {timeout: 5000}, async t => {
+ let failure = 'offline';
+ const f = await videoFixture(t, async (url, {method}) => {
+  if (failure === 'offline') throw Object.assign(new Error('Server exited'), {code: 'ECONNREFUSED'});
+  if (failure === 'denied') return json({error: 'Permission denied'}, 403);
+  if (method === 'HEAD') return new Response(null, {status: 412, headers: {[VIDEO_LIBRARY_HEADER]: 'other'}});
+  return json({library_id: pack.library_id, media: resolvedVideos});
+ });
+ t.after(() => f.host.closeVideoRelay());
+ const store = await saveVideoSnapshot(f, installedVideos.slice(0, 1));
+ async function rejectPreparation(message) {
+  const request = f.request('videoprepare', {pack_id: pack.id, expected_revision: (await store.read()).revision, decoder_handoff: true});
+  await assert.rejects(f.host.handle(request), message);
+  await assert.rejects(fs.stat(path.join(f.runtimeDir, '.fanservice-video-command.' + request.nonce)), {code: 'ENOENT'});
+  assert.deepEqual((await store.read()).pins, {});
+ }
+ await rejectPreparation(/lacks a complete saved snapshot/);
+ failure = 'denied';
+ await rejectPreparation(/Permission denied/);
+ failure = 'replacement';
+ await rejectPreparation(/must confirm this library/);
+});
+
 test('native video retains its saved generation until the original session ends', {timeout: 5000}, async t => {
  let offline = false;
  const f = await videoFixture(t, async (url, {method}) => {

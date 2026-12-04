@@ -16,6 +16,7 @@ const token=value=>typeof value==='string'&&/^[0-9-]{1,160}$/.test(value)&&/[0-9
 const digest=value=>createHash('sha256').update(value).digest('hex');
 const clone=value=>JSON.parse(JSON.stringify(value));
 const videoBuild='v0051-hotfix-public-a8f46896';
+class VideoServerUnavailable extends Error {}
 const videoTypes=new Map([
  ['.mp4','video/mp4'], ['.m4v','video/mp4'], ['.webm','video/webm'],
  ['.mov','video/quicktime'], ['.mkv','video/x-matroska'], ['.avi','video/x-msvideo'],
@@ -214,8 +215,33 @@ export class NativeCompanionHost {
  }
  async authorizationGuard(context,packId,options){const authorization=await this.authorize(context,packId,options);return async()=>{await this.assertCurrent(context);const current=await this.context();if(await this.authorize(current,packId,options)!==authorization)throw Error('Native pack authorization changed; work was discarded.');return authorization;};}
  async store(context){const key=JSON.stringify([this.buildId,context.state.slot,context.state.user_index]);if(!this.stores.has(key))this.stores.set(key,await CompanionStore.open({root:this.storeRoot,gameRoot:this.gameRoot,buildId:this.buildId,slot:context.state.slot,userIndex:context.state.user_index,limits:this.storeLimits}));return this.stores.get(key);}
- async json(url,{method='GET',headers={},body,assertCurrent=async()=>{}}={}){
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),this.timeoutMs);try{await assertCurrent();const response=await this.fetch(url,{method,headers:{...headers,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,signal:this.stopSignal?AbortSignal.any([controller.signal,this.stopSignal]):controller.signal,redirect:'error',credentials:'same-origin'});if(response.url&&new URL(response.url).origin!==new URL(url).origin)throw Error('Server request changed origin.');let bytes=0;const parts=[];if(response.body){for await(const chunk of response.body){bytes+=chunk.length;if(bytes>REPLY_LIMIT)throw Error('Server response exceeds 4 MiB.');parts.push(Buffer.from(chunk));}}else{const data=Buffer.from(await response.arrayBuffer());bytes=data.length;if(bytes>REPLY_LIMIT)throw Error('Server response exceeds 4 MiB.');parts.push(data);}const value=JSON.parse(Buffer.concat(parts).toString('utf8'));await assertCurrent();if(!response.ok)throw Error(value.error||`Server request failed (HTTP ${response.status}).`);return value;}catch(error){if(controller.signal.aborted)throw Error('Server request timed out. Local companion data was retained; inspect remote revision before retrying an upload.');throw error;}finally{clearTimeout(timer);}
+ async json(url,{method='GET',headers={},body,assertCurrent=async()=>{},videoOutage}={}){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),this.timeoutMs);
+  try {
+   await assertCurrent();
+   let response;
+   try {
+    response=await this.fetch(url,{method,headers:{...headers,...(body?{'Content-Type':'application/json'}:{})},
+     body:body?JSON.stringify(body):undefined,signal:this.stopSignal?AbortSignal.any([controller.signal,this.stopSignal]):controller.signal,
+     redirect:'error',credentials:'same-origin'});
+   } catch (error) {
+    if (videoOutage && !this.stopSignal?.aborted && (controller.signal.aborted || videoOutage(error))) {
+     throw new VideoServerUnavailable('The configured Server is unavailable.', {cause:error});
+    }
+    throw error;
+   }
+   if(response.url&&new URL(response.url).origin!==new URL(url).origin)throw Error('Server request changed origin.');
+   let bytes=0;const parts=[];
+   if(response.body){for await(const chunk of response.body){bytes+=chunk.length;if(bytes>REPLY_LIMIT)throw Error('Server response exceeds 4 MiB.');parts.push(Buffer.from(chunk));}}
+   else{const data=Buffer.from(await response.arrayBuffer());bytes=data.length;if(bytes>REPLY_LIMIT)throw Error('Server response exceeds 4 MiB.');parts.push(data);}
+   const value=JSON.parse(Buffer.concat(parts).toString('utf8'));
+   await assertCurrent();
+   if(!response.ok)throw Error(value.error||`Server request failed (HTTP ${response.status}).`);
+   return value;
+  } catch (error) {
+   if(controller.signal.aborted && !(error instanceof VideoServerUnavailable))throw Error('Server request timed out. Local companion data was retained; inspect remote revision before retrying an upload.');
+   throw error;
+  } finally {clearTimeout(timer);}
  }
  async connection(store){const value=JSON.parse(await readRegular(path.join(store.directory,'sync-connection.json'),2048));if(!object(value)||!/^[A-Za-z0-9-]{1,80}$/.test(value.id)||!/^[a-fA-F0-9]{64}$/.test(value.key)||!integer(value.revision)||typeof value.origin!=='string')throw Error('Native sync connection is invalid.');return value;}
  async saveConnection(store,value){await atomicFile(store.directory,'sync-connection.json',JSON.stringify(value)+'\n',{replace:true});}
@@ -300,26 +326,32 @@ export class NativeCompanionHost {
   }
   const videos = source.media.filter(item => item.type === 'video');
   if (!videos.length) throw Error('The installed pack has no live video members.');
-  const media = [];
-  // The resolve route accepts at most 500 explicit IDs per request.
-  for (let offset = 0; offset < videos.length; offset += 500) {
-   const batch = videos.slice(offset, offset + 500);
-   const url = new URL('/api/fanservice/v1/resolve', context.origin);
-   url.searchParams.set('selection', JSON.stringify({ids: batch.map(item => item.id)}));
-   const result = await this.json(url, {assertCurrent});
-   if (!object(result) || result.library_id !== source.library_id || !Array.isArray(result.media) ||
-       result.media.length !== batch.length) {
-    throw Error('Server returned a different library or different installed video members.');
-   }
-   const resolved = new Map(result.media.filter(object).map(item => [item.id, item]));
-   for (const item of batch) {
-    const candidate = resolved.get(item.id);
-    const stream = `/api/media/${item.id}/stream`;
-    if (candidate?.type !== 'video' || candidate.url !== stream) {
-     throw Error('Server returned an invalid native video stream.');
+  const media = videos.map(({id, file}) => Object.freeze({id, file, url: `/api/media/${id}/stream`}));
+  // The v004 runtime ships the shared host without the v005 decoder relay.
+  const relay = payload.decoder_handoff && await import('./video-relay.mjs');
+  let offline = false;
+  try {
+   // The resolve route accepts at most 500 explicit IDs per request.
+   for (let offset = 0; offset < media.length; offset += 500) {
+    const batch = media.slice(offset, offset + 500);
+    const url = new URL('/api/fanservice/v1/resolve', context.origin);
+    url.searchParams.set('selection', JSON.stringify({ids: batch.map(item => item.id)}));
+    const result = await this.json(url, {assertCurrent, videoOutage: relay?.isVideoNetworkOutage});
+    if (!object(result) || result.library_id !== source.library_id || !Array.isArray(result.media) ||
+        result.media.length !== batch.length) {
+     throw Error('Server returned a different library or different installed video members.');
     }
-    media.push(Object.freeze({id: item.id, file: item.file, url: stream}));
+    const resolved = new Map(result.media.filter(object).map(item => [item.id, item]));
+    for (const item of batch) {
+     const candidate = resolved.get(item.id);
+     if (candidate?.type !== 'video' || candidate.url !== item.url) {
+      throw Error('Server returned an invalid native video stream.');
+     }
+    }
    }
+  } catch (error) {
+   if (!(error instanceof VideoServerUnavailable)) throw error;
+   offline = true;
   }
   if ((await store.read()).revision !== current.revision) {
    throw Error('Companion profile changed during video preparation.');
@@ -329,7 +361,7 @@ export class NativeCompanionHost {
    archive, archive_sha256: archiveHash, library_id: source.library_id,
    profile_id: store.binding.profile_id, origin: context.origin, generation: context.state.generation,
    epoch: context.state.epoch, revision: current.revision, media: Object.freeze(media)});
-  if (payload.decoder_handoff) await this.publishVideoCommand(request, context, plan, authorization, assertCurrent, store, current.snapshots[pack.id]);
+  if (relay) await this.publishVideoCommand(request, context, plan, authorization, assertCurrent, store, current.snapshots[pack.id], relay, offline);
   return plan;
  }
  async pinVideoSnapshot(nonce, plan, store, snapshotRef, assertCurrent) {
@@ -357,19 +389,26 @@ export class NativeCompanionHost {
   if(!files.size)await this.releaseVideoPins();
   return files;
  }
- async publishVideoCommand(request, context, plan, authorization, assertCurrent, store, snapshotRef) {
+ async publishVideoCommand(request, context, plan, authorization, assertCurrent, store, snapshotRef, relayModule, offline) {
   if (!token(request.nonce)) throw Error('Invalid native video command identity.');
-  // The v004 runtime ships the shared host without a video relay.
-  const {NativeVideoRelay, VIDEO_LIBRARY_HEADER} = await import('./video-relay.mjs');
-  const probeUrl = new URL(plan.media[0].url, plan.origin);
-  const deadline = AbortSignal.timeout(this.timeoutMs);
-  const probe = await this.fetch(probeUrl, {
-   method: 'HEAD', redirect: 'error', headers: {[VIDEO_LIBRARY_HEADER]: plan.library_id},
-   signal: this.stopSignal ? AbortSignal.any([this.stopSignal, deadline]) : deadline,
-  });
-  if (!probe.ok || probe.redirected || (probe.url && probe.url !== probeUrl.href) ||
-      probe.headers.get(VIDEO_LIBRARY_HEADER) !== plan.library_id) {
-   throw Error('The configured Server must confirm this library on native video requests.');
+  const {NativeVideoRelay, VIDEO_LIBRARY_HEADER, isVideoNetworkOutage} = relayModule;
+  if (!offline) {
+   const probeUrl = new URL(plan.media[0].url, plan.origin);
+   const deadline = AbortSignal.timeout(this.timeoutMs);
+   let probe;
+   try {
+    probe = await this.fetch(probeUrl, {
+     method: 'HEAD', redirect: 'error', headers: {[VIDEO_LIBRARY_HEADER]: plan.library_id},
+     signal: this.stopSignal ? AbortSignal.any([this.stopSignal, deadline]) : deadline,
+    });
+   } catch (error) {
+    if (this.stopSignal?.aborted || !deadline.aborted && !isVideoNetworkOutage(error)) throw error;
+    offline = true;
+   }
+   if (probe && (!probe.ok || probe.redirected || (probe.url && probe.url !== probeUrl.href) ||
+       probe.headers.get(VIDEO_LIBRARY_HEADER) !== plan.library_id)) {
+    throw Error('The configured Server must confirm this library on native video requests.');
+   }
   }
   this.videoRelay ||= (async () => {
    const relay = new NativeVideoRelay({fetch: this.fetch, onLeaseRevoked: traceVideoAuthorization});
@@ -382,6 +421,9 @@ export class NativeCompanionHost {
   let lease;
   try {
    const snapshot = await this.pinVideoSnapshot(request.nonce,plan,store,snapshotRef,assertCurrent);
+   if (offline && snapshot.size !== plan.media.length) {
+    throw Error('The Server is unavailable and the installed video pack lacks a complete saved snapshot.');
+   }
    await assertCurrent();
    lease = relay.add({
    origin: plan.origin,

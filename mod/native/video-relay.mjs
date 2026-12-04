@@ -15,6 +15,10 @@ const outageCodes = new Set([
 ]);
 export {VIDEO_LIBRARY_HEADER};
 
+export function isVideoNetworkOutage(error) {
+  return outageCodes.has(error?.cause?.code ?? error?.code);
+}
+
 function streamOrigin(value) {
   const url = new URL(value);
   const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
@@ -298,8 +302,7 @@ export class NativeVideoRelay {
         upstream = await this.#fetch(url, {method: request.method, headers, redirect: 'error', signal: fetchController.signal});
         outage = upstream.status === 404 || upstream.status >= 500 && upstream.status <= 599;
       } catch (error) {
-        const code = error?.cause?.code ?? error?.code;
-        outage = fetchController.signal.reason === 504 || outageCodes.has(code);
+        outage = fetchController.signal.reason === 504 || isVideoNetworkOutage(error);
         if (!outage) throw error;
       } finally {
         clearTimeout(timer);
