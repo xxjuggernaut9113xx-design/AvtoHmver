@@ -1183,3 +1183,11 @@ fixture files retained their original hashes across install, upgrade
 and removal. The separately supplied pinned CEF and decoder helpers
 both reported `NotSigned` in Authenticode. The archive itself ships
 source. Its game was left closed throughout the lifecycle check.
+
+Run `47259869846` completed successfully. Both platform validations,
+dependency security, Fanservice browser tests, native builds, Windows
+installer checks, and the Windows mod source job passed. The Windows
+job passed current-user and all-users Server lifecycle and the desktop
+profile-preservation installer smoke. The tagged release job was skipped.
+The same-run Viewer package also passed
+[the installed Viewer shortcut check](../../parity/evidence/D-02.md).
