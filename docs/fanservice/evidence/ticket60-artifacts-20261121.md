@@ -1384,3 +1384,15 @@ diagnostic recorded 100 strokes, 100 pulses, a natural finish, and one
 winning settlement. The Windows package report is retained in
 `.test-tmp/ticket60-ci-47440232623-windows/verified-windows-package-report.json`
 with SHA-256 `647387a26e5d8a5eb90fe989175fde76297af74e00366eb4a0c8c24b03e44aca`.
+
+#### Packaged playback runtime checks
+
+Two opt-in Windows playback tests passed using the same verified
+`libmpv-2.dll` bundled in run `47440232623`. The DLL SHA-256 was
+`88504ee5560942a955405e99dfb5971368e4cf851321f36565bf2a667271db1b`.
+The native music worker decoded a generated WAV, held its clock within
+80 ms while paused, resumed without reloading, reported a missing file,
+and recovered on retry. The native player decoded a software-rendered
+frame from the neutral H.264 MP4 used for the installed Host session.
+These checks used a local Rust test executable and the packaged DLL.
+The music probe ran at zero gain and verifies the decoded clock.

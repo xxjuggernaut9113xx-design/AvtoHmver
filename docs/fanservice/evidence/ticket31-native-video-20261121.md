@@ -1098,3 +1098,11 @@ uploaded artifact `15896836506`. The raw artifact and inner archive
 matched their published SHA-256 digests and passed ZIP CRC verification.
 All 118 files matched the exact Git source. The archive's mod tree
 matches the source used to stage the original-game fixture.
+
+[Run 47474396482](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/47474396482)
+uploaded Windows mod source artifact `15913580324` at `5eadfb6c`.
+Both ZIPs passed CRC and SHA-256 verification and all 118 files matched
+the reported Git revision. The inner SHA-256 was
+`502a387571a6d728035727587bd229db4a4d568887384b3fc71e53e4a3926f2b`.
+The only mod source change from the staged game was the compatibility
+registry text. The runtime files matched the staged candidate.
