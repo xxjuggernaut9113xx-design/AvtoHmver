@@ -1423,3 +1423,33 @@ for Server and
 for Viewer. These archives are staged under
 `D:/avtohmver-parity-build/launcher-ci-47474396482` for exact
 installer payload comparison.
+
+#### Windows installer and signature replay from the Launcher candidate
+
+The Windows installer job in [run 47474396482](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/47474396482)
+passed the Server and desktop lifecycle steps, including data
+preservation. Both uploaded installer archives matched the published
+byte lengths and SHA-256 digests and passed ZIP CRC checks.
+
+- `avtohmver-windows-installers`, artifact `15915395931`,
+  SHA-256 `d1908f41c3a101c87f41834930410eb24d2c0b6096ed0ff3090d38f50d001e23`.
+  All six setups passed the extraction test. Each executable matched
+  the separately uploaded same-run edition binary. The Server setups
+  matched all 139 Web files and both lifecycle scripts from the source
+  archive. The Host and Viewer tool files matched the verified tools archive.
+- `fanservice-server-windows-packages`, artifact `15914556350`,
+  SHA-256 `b9427da1fc5b91519e61101f50e149c055eda44ca760914016eea73a9044c1c8`.
+  Both listed inner package digests matched `SHA256SUMS.txt`. All
+  339 entries in the supplemental ZIP matched the setup's extracted
+  files. Server executable, Web files, runtime tools and license matched.
+
+Authenticode returned `NotSigned` for all seven setups and 50 of
+the 55 executable or DLL entries when counting all occurrences.
+The five valid signatures were packaged copies of Microsoft's
+`d3dcompiler_43.dll`, thumbprint
+`7535269B94C1FEA4A5EF6D808E371DA242F27936`.
+The local `verifier-replay-report.json` beside the archives on D: has
+SHA-256 `1c77af5012fd3f08c51343a5ed6d9c4f8676e57ee1246de6802277b73e1ef2eb`.
+The [installed Launcher and Library replay](../../parity/evidence/D-01.md)
+used the verified current-user Host setup from this run. The release
+job was skipped.
