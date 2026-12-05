@@ -137,6 +137,19 @@ all three outcomes using the normal persistence path. The locked
 library suite passed 355 tests with 10 opt-in tests skipped. Strict
 Clippy passed for the library and tests.
 
+The classifier queue now leaves videos pending during the managed
+P-HAR worker's first startup attempt. NudeNet can keep classifying
+images while the model loads. After P-HAR starts or reports startup
+failure, the normal video queue resumes. The existing manual-review
+path still handles an unavailable worker. The Windows database
+regression exercises a one-item batch with an earlier pending video
+and a later pending still. It claims the still while startup is
+pending and sees the video with zero attempts after a failed launch.
+All nine classification tests passed. The first full library run
+failed two maintenance timing assertions outside the classifier.
+The four-thread rerun passed 357 tests, with 10 opt-in tests skipped.
+Strict Clippy for the library and tests passed.
+
 ## Held-out dataset availability
 
 The Muse handoff for issue #13 includes an empty held-out manifest. Muse

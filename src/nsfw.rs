@@ -424,6 +424,7 @@ struct ActionJob {
 pub struct ActionClassifier {
     tx: mpsc::Sender<ActionJob>,
     pub ready: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    initial_startup: Arc<AtomicBool>,
     task: std::sync::Arc<tokio::sync::Mutex<Option<tokio::task::JoinHandle<()>>>>,
 }
 
@@ -431,16 +432,19 @@ impl ActionClassifier {
     pub fn spawn(python_bin: String, worker_script: PathBuf, environment_dir: PathBuf) -> Self {
         let (tx, rx) = mpsc::channel::<ActionJob>(8);
         let ready = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let initial_startup = Arc::new(AtomicBool::new(true));
         let task = tokio::spawn(action_supervisor_loop(
             python_bin,
             worker_script,
             environment_dir,
             rx,
             ready.clone(),
+            initial_startup.clone(),
         ));
         Self {
             tx,
             ready,
+            initial_startup,
             task: std::sync::Arc::new(tokio::sync::Mutex::new(Some(task))),
         }
     }
@@ -451,6 +455,7 @@ impl ActionClassifier {
             let _ = task.await;
         }
         self.ready.store(false, Ordering::Release);
+        self.initial_startup.store(false, Ordering::Release);
     }
 
     pub async fn classify(
@@ -488,6 +493,7 @@ async fn action_supervisor_loop(
     environment_dir: PathBuf,
     mut rx: mpsc::Receiver<ActionJob>,
     ready: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    initial_startup: Arc<AtomicBool>,
 ) {
     let mut failures = 0_u32;
     'restart: loop {
@@ -505,6 +511,7 @@ async fn action_supervisor_loop(
             Ok(child) => child,
             Err(error) => {
                 warn!("P-HAR worker could not launch: {error}");
+                initial_startup.store(false, Ordering::Release);
                 drain_action_jobs(&mut rx, "P-HAR worker could not be launched");
                 backoff(&mut failures).await;
                 continue;
@@ -533,12 +540,14 @@ async fn action_supervisor_loop(
             });
         if started.is_none() {
             let _ = child.kill().await;
+            initial_startup.store(false, Ordering::Release);
             drain_action_jobs(&mut rx, "P-HAR model unavailable; clip needs manual review");
             backoff(&mut failures).await;
             continue;
         }
         failures = 0;
         ready.store(true, Ordering::Release);
+        initial_startup.store(false, Ordering::Release);
         info!("P-HAR action worker ready");
         loop {
             let Some(job) = rx.recv().await else {
@@ -899,11 +908,20 @@ struct PendingMedia {
     duration_secs: Option<f64>,
 }
 
-fn fetch_pending_batch(pool: &crate::db::DbPool, limit: i64) -> anyhow::Result<Vec<PendingMedia>> {
+fn fetch_pending_batch(
+    pool: &crate::db::DbPool,
+    limit: i64,
+    include_videos: bool,
+) -> anyhow::Result<Vec<PendingMedia>> {
     let conn = pool.get()?;
-    let mut statement = conn.prepare("SELECT id,filepath,type,duration_secs FROM media WHERE missing=0 AND downloaded=1 AND nsfw_state IN ('pending','working') AND nsfw_retry_at<=unixepoch() AND nsfw_attempts<3 ORDER BY CASE WHEN manual_review_required=1 THEN 0 ELSE 1 END,id LIMIT ?1")?;
+    let mut statement = conn.prepare(
+        "SELECT id,filepath,type,duration_secs FROM media
+         WHERE missing=0 AND downloaded=1 AND nsfw_state IN ('pending','working')
+           AND nsfw_retry_at<=unixepoch() AND nsfw_attempts<3 AND (?2 OR type<>'video')
+         ORDER BY CASE WHEN manual_review_required=1 THEN 0 ELSE 1 END,id LIMIT ?1",
+    )?;
     let rows = statement
-        .query_map([limit], |row| {
+        .query_map(rusqlite::params![limit, include_videos], |row| {
             Ok(PendingMedia {
                 id: row.get(0)?,
                 filepath: row.get(1)?,
@@ -1015,7 +1033,12 @@ pub fn spawn_backfill_loop(
                 tokio::time::sleep(std::time::Duration::from_millis(250)).await;
                 continue;
             }
-            let rows = match fetch_pending_batch(&pool, 12) {
+            // CPU model startup can outlast an entire NudeNet backfill batch.
+            // Leave videos unclaimed until the startup attempt has a result.
+            let action_starting = action_classifier
+                .as_ref()
+                .is_some_and(|action| action.initial_startup.load(Ordering::Acquire));
+            let rows = match fetch_pending_batch(&pool, 12, !action_starting) {
                 Ok(rows) => rows,
                 Err(error) => {
                     warn!("classification queue query failed: {error}");
@@ -1024,7 +1047,8 @@ pub fn spawn_backfill_loop(
                 }
             };
             if rows.is_empty() {
-                tokio::time::sleep(std::time::Duration::from_secs(30)).await;
+                let wait_secs = if action_starting { 2 } else { 30 };
+                tokio::time::sleep(std::time::Duration::from_secs(wait_secs)).await;
                 continue;
             }
             for row in rows {
@@ -1175,6 +1199,55 @@ mod tests {
             "ImportError: cannot import name NudeDetector"
         ));
         assert!(!is_permanent_nude_startup_error("startup timed out"));
+    }
+
+    #[tokio::test]
+    async fn phar_startup_leaves_videos_unclaimed_without_blocking_images() {
+        let fixture = tempfile::tempdir().unwrap();
+        let pool = crate::db::init_pool(fixture.path()).unwrap();
+        let conn = pool.get().unwrap();
+        conn.execute_batch(
+            "INSERT INTO sources(id,name,url,slug,added_at) VALUES(1,'test','test','test','2026');
+             INSERT INTO media(id,source_id,filepath,filename,type,added_at,downloaded,nsfw_state)
+             VALUES(1,1,'clip.mp4','clip.mp4','video','2026',1,'pending'),
+                   (2,1,'still.png','still.png','image','2026',1,'pending');",
+        )
+        .unwrap();
+        let action = ActionClassifier::spawn(
+            fixture
+                .path()
+                .join("missing-python.exe")
+                .display()
+                .to_string(),
+            fixture.path().join("action_worker.py"),
+            fixture.path().to_path_buf(),
+        );
+        let during_startup = action.initial_startup.load(Ordering::Acquire);
+        assert!(during_startup);
+        let batch = fetch_pending_batch(&pool, 1, !during_startup).unwrap();
+        assert_eq!(batch.iter().map(|row| row.id).collect::<Vec<_>>(), [2]);
+        assert!(claim(&pool, 2));
+        assert!(fetch_pending_batch(&pool, 1, false).unwrap().is_empty());
+
+        tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            while action.initial_startup.load(Ordering::Acquire) {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .unwrap();
+        assert!(!action.ready.load(Ordering::Acquire));
+        let batch = fetch_pending_batch(&pool, 1, true).unwrap();
+        assert_eq!(batch.iter().map(|row| row.id).collect::<Vec<_>>(), [1]);
+        let video: (String, i64) = conn
+            .query_row(
+                "SELECT nsfw_state,nsfw_attempts FROM media WHERE id=1",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(video, ("pending".to_string(), 0));
+        action.shutdown().await;
     }
 
     #[test]
