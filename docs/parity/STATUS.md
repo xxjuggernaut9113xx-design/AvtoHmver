@@ -24,7 +24,7 @@ completion. The service-layer column records current extraction direction.
 | [A-01](evidence/A-01.md) | Typed service boundary | ✓ | Scoped | ✓ | Shared | Partial | Remaining service extraction |
 | [A-02](evidence/A-02.md) | Operation control | ✓ | Scoped | ✓ | Mixed | Partial | Blocking dialogs and latency checks |
 | [A-03](evidence/A-03.md) | Typed durable models | ✓ | Scoped | ✓ | Mixed | Partial | Ad hoc JSON models |
-| [A-04](evidence/A-04.md) | Lifecycle authority | ✓ | Scoped | ✓ | Shared | Partial | Occupied-port and role manual checks |
+| [A-04](evidence/A-04.md) | Lifecycle authority | ✓ | Scoped | ✓ | Shared | Partial | Remaining installed role and lifecycle checks. Host bind failure and Server lock and backup denial verified. |
 | [U-01](evidence/U-01.md) | Native shell | ✓ | Scoped | ✓ | Mixed | Partial | Menus, thumbnails, Viewer checks |
 | [U-02](evidence/U-02.md) | Manage destinations | ✓ | Scoped | ✓ | Mixed | Partial | Viewer and populated-library checks |
 | [U-03](evidence/U-03.md) | Settings dialog | ✓ | Scoped | ✓ | Mixed | Partial | Server settings and Local Admin |
@@ -35,10 +35,10 @@ completion. The service-layer column records current extraction direction.
 | [L-04](evidence/L-04.md) | Tags/organization | ✓ | Scoped | ✓ | Mixed | Partial | Remaining tag and source edits |
 | [L-05](evidence/L-05.md) | Bulk/file actions | ✓ | Scoped | ✓ | Mixed | Partial | Bulk action and manual checks |
 | [L-06](evidence/L-06.md) | Queue actions | ✓ | Scoped | ✓ | Mixed | Partial | Queue manual checks |
-| [P-01](evidence/P-01.md) | Renderer | ✓ | Scoped | ✓ | Mixed | Partial | Installed playback verification |
-| [P-02](evidence/P-02.md) | Controls | ✓ | Scoped | ✓ | Mixed | Partial | Manual control verification |
+| [P-01](evidence/P-01.md) | Renderer | ✓ | Scoped | ✓ | Mixed | Partial | OpenGL and interactive scaling. Installed Host and same-PC Tailnet Viewer playback verified. |
+| [P-02](evidence/P-02.md) | Controls | ✓ | Scoped | ✓ | Mixed | Partial | Remaining control and connector checks. Installed Player queue, Feed and Review pause boundaries verified. |
 | [P-03](evidence/P-03.md) | Queue/clips | ✓ | Scoped | ✓ | Mixed | Partial | Queue and clip manual checks |
-| [P-04](evidence/P-04.md) | Remote streaming | ✓ | Scoped | ✓ | Shared | Partial | Remote streaming checks |
+| [P-04](evidence/P-04.md) | Remote streaming | ✓ | Scoped | ✓ | Shared | Partial | Direct MP4 navigation and secure-origin PWA device checks. Safari library playback and seeking verified on iPhone over Tailnet IP and MagicDNS. |
 | [P-05](evidence/P-05.md) | Session authority | ✓ | Scoped | ✓ | Shared | Partial | Viewer and effect checks |
 | [P-06](evidence/P-06.md) | Modes/cues | ✓ | Scoped | ✓ | Mixed | Partial | Portrait Wall, music and beat-map acceptance |
 | [M-01](evidence/M-01.md) | Discover | ✓ | Scoped | ✓ | Shared | Partial | Live provider availability and manual checks |
@@ -48,11 +48,11 @@ completion. The service-layer column records current extraction direction.
 | [S-01](evidence/S-01.md) | General | ✓ | Scoped | ✓ | Mixed | Partial | Remaining settings checks |
 | [S-02](evidence/S-02.md) | Media/Storage | ✓ | Scoped | ✓ | Mixed | Partial | Manual storage control acceptance |
 | [S-03](evidence/S-03.md) | Appearance/Playback/Automation | ✓ | Scoped | ✓ | Mixed | Partial | Advanced controls deferred |
-| [S-04](evidence/S-04.md) | Local Admin | ✓ | — | ✓ | Mixed | Partial | Restore and restart checks |
+| [S-04](evidence/S-04.md) | Local Admin | ✓ | — | ✓ | Mixed | Partial | Remaining setup rerun and maintenance controls. Backup, restore and restart verified in installed Host and CI Server builds. |
 | [S-05](evidence/S-05.md) | Maintenance | ✓ | — | ✓ | Mixed | Partial | Manual maintenance and recovery checks |
 | [S-06](evidence/S-06.md) | Classifier | ✓ | — | ✓ | Shared | Partial | Labeled-clip accuracy evaluation and manual controls |
 | [D-01](evidence/D-01.md) | Host lifecycle | ✓ | — | — | Mixed | Partial | Installed lifecycle checks |
-| [D-02](evidence/D-02.md) | Viewer lifecycle | — | ✓ | — | Mixed | Partial | Real tailnet Viewer test |
+| [D-02](evidence/D-02.md) | Viewer lifecycle | — | ✓ | — | Mixed | Partial | Second Windows device on the Tailnet. Installed Viewer playback against a same-PC Host and Server verified. |
 | [C-01](evidence/C-01.md) | Diagnostics | ✓ | Scoped | ✓ | Shared | Implemented | Linux manual check skipped |
 | [C-02](evidence/C-02.md) | Bundles | ✓ | Scoped | ✓ | Mixed | Partial | Installed dependency checks |
 | [C-03](evidence/C-03.md) | Installers | ✓ | Scoped | ✓ | Mixed | Partial | Installed upgrade/uninstall tests |
