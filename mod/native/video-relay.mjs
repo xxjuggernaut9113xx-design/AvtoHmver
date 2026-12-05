@@ -42,34 +42,53 @@ function fail(response, status) {
   else response.writeHead(status, {'cache-control': 'no-store'}).end();
 }
 
-async function* readLiveBody(body, controller, timeoutMs, setWaiting, onFirstChunk, onUpstreamFailure) {
-  const reader = body.getReader();
+async function readFirstLiveChunk(reader, signal, timeoutMs, setWaiting) {
+  let timedOut = false;
+  const cancel = () => { void reader.cancel().catch(() => {}); };
+  const timer = setTimeout(() => { timedOut = true; cancel(); }, timeoutMs);
+  signal.addEventListener('abort', cancel, {once: true});
+  setWaiting(true);
+  try {
+    const chunk = await reader.read();
+    return timedOut ? null : chunk;
+  } catch (error) {
+    if (timedOut || isVideoNetworkOutage(error)) return null;
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    setWaiting(false);
+    signal.removeEventListener('abort', cancel);
+  }
+}
+
+async function* readLiveBody(reader, chunk, controller, timeoutMs, setWaiting, onFirstChunk, onUpstreamFailure) {
   const {signal} = controller;
   const cancel = () => { void reader.cancel(signal.reason).catch(() => {}); };
   signal.addEventListener('abort', cancel, {once: true});
   try {
     while (!signal.aborted) {
-      // A slow consumer can pause the pipeline between reads. Only time a
-      // read that is actually waiting for data from the Server.
-      const timer = setTimeout(() => {
-        onUpstreamFailure?.();
-        controller.abort(504);
-      }, timeoutMs);
-      let chunk;
-      setWaiting(true);
-      try { chunk = await reader.read(); }
-      catch (error) {
-        if (!signal.aborted) onUpstreamFailure?.();
-        throw error;
+      if (chunk === undefined) {
+        // A slow consumer can pause the pipeline between reads. Only time a
+        // read that is actually waiting for data from the Server.
+        const timer = setTimeout(() => {
+          onUpstreamFailure?.();
+          controller.abort(504);
+        }, timeoutMs);
+        setWaiting(true);
+        try { chunk = await reader.read(); }
+        catch (error) {
+          if (!signal.aborted) onUpstreamFailure?.();
+          throw error;
+        }
+        finally { clearTimeout(timer); setWaiting(false); }
       }
-      finally { clearTimeout(timer); setWaiting(false); }
       if (chunk.done || signal.aborted) return;
       onFirstChunk?.();
       onFirstChunk = undefined;
       yield chunk.value;
+      chunk = undefined;
     }
   } finally {
-    reader.releaseLock();
     signal.removeEventListener('abort', cancel);
   }
 }
@@ -250,6 +269,7 @@ export class NativeVideoRelay {
     lease.monitor ??= setInterval(() => void this.#check(lease), this.#checkIntervalMs);
 
     let upstream;
+    let liveReader;
     let selection;
     let selectionOwner = false;
     let cancelFetch;
@@ -340,6 +360,20 @@ export class NativeVideoRelay {
         lease.revoke('server-library-unproved');
         return;
       }
+      if (request.method === 'GET' && upstream.body) liveReader = upstream.body.getReader();
+      let firstChunk;
+      if (liveReader && selectionOwner && selection.source === undefined &&
+          upstream.status !== 416 && lease.snapshot.has(id)) {
+        // Headers alone cannot pin a fresh decoder open to a stalled body.
+        // Hold the first read until the source is known and never mix bytes.
+        firstChunk = await readFirstLiveChunk(liveReader, signal, this.#bodyIdleTimeoutMs, setWaiting);
+        if (!await this.#check(lease) || signal.aborted) return;
+        if (firstChunk === null) {
+          selection.source = 'offline';
+          selection.decide();
+          return await serveSnapshot();
+        }
+      }
       if (selection && selection.source === undefined) {
         selection.source = 'live';
         selection.decide();
@@ -350,8 +384,8 @@ export class NativeVideoRelay {
         if (value !== null) response.setHeader(name, value);
       }
       response.writeHead(upstream.status, {'cache-control': 'no-store'});
-      if (request.method === 'HEAD' || !upstream.body) response.end();
-      else await pipeline(readLiveBody(upstream.body, controller, this.#bodyIdleTimeoutMs, setWaiting,
+      if (!liveReader) response.end();
+      else await pipeline(readLiveBody(liveReader, firstChunk, controller, this.#bodyIdleTimeoutMs, setWaiting,
         upstream.status === 416 ? undefined : () => noteSource('live'),
         selection ? () => { selection.source = 'failed'; } : undefined), response, {signal});
     } catch {
@@ -365,6 +399,7 @@ export class NativeVideoRelay {
       response.removeListener('close', disconnect);
       signal.removeEventListener('abort', abort);
       if (cancelFetch) signal.removeEventListener('abort', cancelFetch);
+      liveReader?.releaseLock();
       if (upstream?.body && !upstream.body.locked) void upstream.body.cancel().catch(() => {});
     }
   }

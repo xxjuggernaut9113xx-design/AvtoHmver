@@ -1106,3 +1106,31 @@ the reported Git revision. The inner SHA-256 was
 `502a387571a6d728035727587bd229db4a4d568887384b3fc71e53e4a3926f2b`.
 The only mod source change from the staged game was the compatibility
 registry text. The runtime files matched the staged candidate.
+
+### Snapshot fallback before the first live byte
+
+A numbered decoder open with a verified snapshot could fail when the
+same Server returned valid headers and then stalled without sending
+video. The relay now waits for the first read before selecting a
+source for that fresh GET. On a timed-out or disconnected read, it
+rechecks the session and uses the saved generation. Parallel ranges
+on that open use the same generation. Once an open serves live bytes,
+it still requires a fresh decoder open to switch sources.
+
+The regression used a real loopback HTTP Server that flushed 206
+headers without a body. The initial and parallel ranges returned
+the exact saved bytes. After recovery the existing open stayed
+saved and the next open returned live bytes and marked reconnect.
+The partial live body test continued to reject switching after live
+bytes had reached the decoder. All 126 native companion tests and
+28 runtime installer tests passed. This change awaits an original-game
+replay.
+
+The extracted original `BP_CHSaveGame.uexp` (SHA-256
+`13a2dd57ce1a20ede7f26d1b1ea20f7c3516d649a70e78a87efe14cd901a0d6b`)
+has adjacent single-entry arrays at offsets `0x2723` and `0x2738`
+containing `Base_Game_CG`. Its paired asset contains the original
+EnabledPacks and UnlockedPacks names. This and the new-profile catalog
+probe support a stock seed ID. The probe still found that this ID had
+no native manifest or media, so a playable stock foreground pack for
+this build is still required to verify the session fallback.

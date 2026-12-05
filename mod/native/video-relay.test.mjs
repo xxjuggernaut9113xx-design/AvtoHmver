@@ -343,6 +343,45 @@ test('rejects a replaced saved file before sending headers and recovers on a fre
   assert.equal(await (await fetch(url + '/open/3')).text(), 'current video');
 });
 
+test('uses the saved video when a fresh Server response stalls before its first byte', {timeout: 3000}, async t => {
+  let stalled = true;
+  let requests = 0;
+  const headersSent = Promise.withResolvers();
+  const origin = await upstream(t, (_, response) => {
+    requests++;
+    response.writeHead(206, {[VIDEO_LIBRARY_HEADER]: libraryId,
+      'content-range': 'bytes 0-7/8', 'content-length': '8'});
+    if (stalled) {
+      response.flushHeaders();
+      headersSent.resolve();
+    }
+    else response.end('01234567');
+  });
+  const snapshot = await snapshotFixture(t, 'abcdefgh');
+  const {url, isUsingSnapshot, hasRecentlyReconnected} =
+    await setup(t, {bodyIdleTimeoutMs: 100}, origin, async () => {}, snapshot);
+  const headers = {range: 'bytes=0-'};
+  const first = fetch(url + '/open/1', {headers});
+  await headersSent.promise;
+  const [saved, parallel] = await Promise.all([
+    first, fetch(url + '/open/1', {headers: {range: 'bytes=2-4'}}),
+  ]);
+  assert.equal(saved.status, 206);
+  assert.equal(saved.headers.get('x-fanservice-source'), 'offline');
+  assert.equal(await saved.text(), 'abcdefgh');
+  assert.equal(parallel.headers.get('x-fanservice-source'), 'offline');
+  assert.equal(await parallel.text(), 'cde');
+  assert.equal(requests, 1);
+  assert.equal(isUsingSnapshot(), true);
+
+  stalled = false;
+  assert.equal(await (await fetch(url + '/open/1', {headers})).text(), 'abcdefgh');
+  const recovered = await fetch(url + '/open/2', {headers});
+  assert.equal(recovered.headers.get('x-fanservice-source'), 'live');
+  assert.equal(await recovered.text(), '01234567');
+  assert.equal(hasRecentlyReconnected(), true);
+});
+
 test('closes a stalled Server body without mixing bytes and lets the next open recover', {timeout: 3000}, async t => {
   let stalled = true;
   let attempts = 0;
