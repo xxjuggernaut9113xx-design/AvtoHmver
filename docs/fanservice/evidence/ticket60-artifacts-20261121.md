@@ -1360,3 +1360,27 @@ and `item_count=8`. The fixture video had no audio track.
 File → Quit exited with code 0, the listener closed, and uninstall
 removed the app and registry entry. All five media hashes persisted,
 and the prior Host shortcut was restored.
+
+### Windows packages and browser evidence from run 47440232623
+
+[Run 47440232623](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/47440232623)
+passed Windows and Linux validation, browser integration, and installer
+checks at `9290273acf38e50978d78141b1184263dab8ea3d`. The two Server
+scopes and current-user Host and Viewer lifecycle checks passed.
+The tag-only release job was skipped.
+
+Windows installer artifact `15899283071` and Fanservice Server artifact
+`15899213474` matched GitHub's sizes and SHA-256 digests. The six edition
+setups matched their standalone executables and expected files. The
+139 Web assets matched the Git source, and the Fanservice Server setup
+matched all 339 files in its checksum-verified standalone ZIP. All
+seven setups were `NotSigned`. Of 55 inspected executable and DLL
+entries, the five valid signatures were identical copies of Microsoft's
+`d3dcompiler_43.dll`. The remaining 50 entries were `NotSigned`.
+
+Browser diagnostics artifact `15898762579` also matched GitHub's size
+and SHA-256 and passed ZIP CRC verification. The Classic browser
+diagnostic recorded 100 strokes, 100 pulses, a natural finish, and one
+winning settlement. The Windows package report is retained in
+`.test-tmp/ticket60-ci-47440232623-windows/verified-windows-package-report.json`
+with SHA-256 `647387a26e5d8a5eb90fe989175fde76297af74e00366eb4a0c8c24b03e44aca`.
