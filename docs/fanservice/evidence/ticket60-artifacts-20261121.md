@@ -1396,3 +1396,15 @@ and recovered on retry. The native player decoded a software-rendered
 frame from the neutral H.264 MP4 used for the installed Host session.
 These checks used a local Rust test executable and the packaged DLL.
 The music probe ran at zero gain and verifies the decoded clock.
+
+#### Browser diagnostics from the Launcher candidate
+
+[Run 47474396482](https://github.com/xxjuggernaut9113xx-design/AvtoHmver/actions/runs/47474396482)
+passed Windows and Linux validation and the Fanservice browser job at
+`5eadfb6c`. The 1,344,604-byte browser diagnostics artifact `15914130649`
+matched the published SHA-256
+`2c62221f9d5a7a1208db9c14c955ee1fb280a211ae0b4051e08247f5ca08c274`
+and passed ZIP CRC verification. The inventory report passed. The
+Classic diagnostic recorded 100 strokes and 100 pulses, a natural
+finish, and exactly one completed winning session. The archived ZIP is
+in `.test-tmp/launcher-ci-47474396482/`.
