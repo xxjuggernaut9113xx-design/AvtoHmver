@@ -1126,6 +1126,27 @@ bytes had reached the decoder. All 126 native companion tests and
 28 runtime installer tests passed. This change awaits an original-game
 replay.
 
+The shipped `avformat-61.dll` then opened the saved MP4 through
+the fixed relay after a loopback Server flushed a 206 response
+without sending body bytes. The DLL read 24 packets and sought to
+eight seconds. A later decoder open read and sought in a different
+live MP4 after the Server recovered. Range comparisons confirmed
+each open kept its selected bytes. Revoking the fixture lease
+returned HTTP 404 on a subsequent request, and both listeners
+closed. Python called the shipped DLL directly in this check.
+
+The build archive at `023da7b3` used LF line endings for the mod
+installer replay and had SHA-256
+`94aa1e8bcf505065210d439455ae825cde12a19e8e44d643c5500c814fb9b799`.
+The exact-version installer upgraded the isolated original-game
+fixture from its previous Saved videos runtime. It changed only
+`Native/video-relay.mjs` among the 20 owned files and preserved
+all 57 checked game, pack, profile, probe, and companion files.
+The Saved videos launcher preflight matched the updated hashes,
+restarted the fixture Server with the same library and confirmed
+the saved snapshot belonged to it. It closed the Server and left
+the game closed. The installed gameplay replay remains open.
+
 The extracted original `BP_CHSaveGame.uexp` (SHA-256
 `13a2dd57ce1a20ede7f26d1b1ea20f7c3516d649a70e78a87efe14cd901a0d6b`)
 has adjacent single-entry arrays at offsets `0x2723` and `0x2738`
