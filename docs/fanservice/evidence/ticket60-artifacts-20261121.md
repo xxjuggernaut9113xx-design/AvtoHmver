@@ -1337,3 +1337,26 @@ entries, including all setups and first-party executables. The five
 and signature report are under `.test-tmp/ticket60-ci-47299907922-windows/`.
 The report SHA-256 is
 `bb7e71fae1b72e28a0426e7f6a18a9f7b6ca12b2ad74c0335b82e0115116dd32`.
+
+#### Installed Host timed session with video
+
+The current-user Host installer from run `47299907922` had SHA-256
+`967f011be97a1c0d519974f8a98c23ce98bc3a44926376c6252ff8600c7d068f`.
+The installed executable matched the standalone Host SHA-256
+`4b6a109b7f14bb340b9c69dcbf46249954da053325985935cc64d1c9309886cf`.
+The disposable library contained five identical copies of a silent
+320×560 H.264 color-bar video, rated from 1 to 5. The file SHA-256 was
+`8ce60080facd0d0188bdc11885b6cea9e84b699a1a0aaf7d737949acddc02b28`.
+
+The installed Host started a 60-second Progressive session with
+rating-matched media enabled and displayed decoded, moving video frames.
+Pause held the active clock at six seconds and the frame held after one
+final decoded frame arrived. Resume advanced the video and clock, and
+the session switched to the rating-3 video during its medium phase.
+It completed at 01:00 without pressing End and stopped the video.
+The database gained exactly one completed row with `duration_s=60`
+and `item_count=8`. The fixture video had no audio track.
+
+File → Quit exited with code 0, the listener closed, and uninstall
+removed the app and registry entry. All five media hashes persisted,
+and the prior Host shortcut was restored.
