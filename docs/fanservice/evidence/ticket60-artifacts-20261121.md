@@ -1408,3 +1408,18 @@ and passed ZIP CRC verification. The inventory report passed. The
 Classic diagnostic recorded 100 strokes and 100 pulses, a natural
 finish, and exactly one completed winning session. The archived ZIP is
 in `.test-tmp/launcher-ci-47474396482/`.
+
+The same run's standalone Windows Server, Viewer, and verified tools
+artifacts passed the published archive size, SHA-256 and ZIP CRC
+checks. The artifact IDs and archive digests were
+`15913293054` / `76c0b5279d2b6d01f9c916d26c2e56883757c667105e564d88c3865ebe462abd`
+for Server, `15913139297` / `d608c866782eb46e6beaa43e517b0a8223db604eccdfff22a4ed73d704fa9bbd`
+for Viewer, and `15914050880` / `5014dd05e799ee56ceff0ce3b6f725f3b7fc4b60e2cfafbc694e403f0411d73e`
+for the tools. The tools archive contained the expected six files.
+The standalone executable hashes were
+`e639e3310c6a0a9cb9358b592edb6c27c380ff8813c0cc65c41638b460e28215`
+for Server and
+`26d128ce5cd37f4ac9f820d67f0a9ee5f9cc288228aca6d3bf32cbd349866af9`
+for Viewer. These archives are staged under
+`D:/avtohmver-parity-build/launcher-ci-47474396482` for exact
+installer payload comparison.
